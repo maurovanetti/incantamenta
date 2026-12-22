@@ -11,3 +11,8 @@ Where to extend: `game.js` — `movesFor` (rules), `aiMove` (AI), `render` (UI).
 The collapsed Rulebook panel displays confirmed rules and downloads them as Markdown.
 Edit `rulebook.js` as rules are established; it is the source for both the panel and
 the download. The current gameplay rules are placeholders.
+
+The AI's fixed 200-word vocabulary is in `latin-words.js`. Word comparisons ignore
+case and accents; the human's Latin spelling is not checked.
+
+Word-selection checks: serve the project locally and open `tests/word-selection.html`.

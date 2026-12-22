@@ -23,6 +23,16 @@ const rulebook = [
     heading: "Starting position",
     entries: [
       "Each wizard starts with 3 corpuscula in the three middle loci of their first row.",
+      "At the start, both players secretly choose a Latin word. The player whose word comes first alphabetically goes first.",
+      "If both choose the same starting word, both choose again.",
+    ],
+  },
+  {
+    heading: "Choosing words",
+    entries: [
+      "A word may be used only once per game, by either player.",
+      "For now, the AI chooses from a fixed set of 200 Latin words, while the human can choose any Latin word.",
+      "The prototype does not check Latin spelling. For comparison, it ignores case and accents.",
     ],
   },
   {
@@ -49,7 +59,7 @@ const rulebook = [
     entries: [
       "The remaining rules have not been specified yet.",
       "The current movement, captures and victory conditions are placeholders, not established rules.",
-      "Starting words and the AI's word choices are examples; Latin spelling is not checked yet.",
+      "The precise word-selection rules remain to be defined.",
       "The effects of launching a spell, letter deployment, attacks and shields have not been implemented yet.",
     ],
   },

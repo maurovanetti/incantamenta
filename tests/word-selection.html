@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Word selection checks</title>
+<iframe id="human" src="../index.html" title="Human-first game"></iframe>
+<iframe id="ai" src="../index.html" title="AI-first game"></iframe>
+<pre id="result">RUNNING</pre>
+<script>
+window.addEventListener("load", async () => {
+  const checks = [];
+  const check = (name, condition) => {
+    checks.push({ name, passed: Boolean(condition) });
+  };
+  const human = document.querySelector("#human").contentWindow;
+  const ai = document.querySelector("#ai").contentWindow;
+  const submit = (page, word) => {
+    const input = page.document.querySelector("#new-word");
+    input.value = word;
+    input.dispatchEvent(new page.Event("input", { bubbles: true }));
+    page.document.querySelector("#choose-word").requestSubmit();
+  };
+  const waitForHuman = (page) => new Promise((resolve, reject) => {
+    const deadline = Date.now() + 5000;
+    const poll = () => {
+      if (page.eval("state.turn === 'S' || state.over")) resolve();
+      else if (Date.now() >= deadline) reject(new Error("Timed out waiting for human turn"));
+      else setTimeout(poll, 50);
+    };
+    poll();
+  });
+  try {
+    check("200 unique AI words", human.eval("AI_WORDS.length === 200 && AI_WORDS.every((word, i) => AI_WORDS.findIndex(other => wordOrder.compare(word, other) === 0) === i)"));
+    check("secret setup", human.eval("state.setup && state.turn === null && state.incantamenta.N === null && !document.body.innerText.includes(startingAiWord) && document.querySelector('#btn-pass').disabled"));
+    submit(human, human.eval("startingAiWord.toLowerCase()"));
+    check("tie retries without consuming words", human.eval("state.setup && state.usedWords.length === 0 && document.querySelector('#new-word').validationMessage.includes('same word')"));
+    submit(human, "a");
+    check("human starts alphabetically", human.eval("!state.setup && state.turn === 'S' && state.pronouncedIndex.S === 0 && state.pronouncedIndex.N === -1 && wordOrder.compare(state.incantamenta.S, state.incantamenta.N) < 0"));
+    for (let i = 0; i < 2; i++) {
+      human.document.querySelector("#btn-pass").click();
+      await waitForHuman(human);
+    }
+    check("word selection blocks passing", human.eval("state.spellPhase.S === 'choosing' && document.querySelector('#btn-pass').disabled"));
+    submit(human, "á");
+    check("case and accent reuse rejected", human.eval("state.spellPhase.S === 'choosing' && document.querySelector('#new-word').validationMessage.includes('already been used')"));
+    submit(human, human.eval("state.incantamenta.N"));
+    check("opponent word reuse rejected", human.eval("state.spellPhase.S === 'choosing' && document.querySelector('#new-word').validationMessage.includes('already been used')"));
+    submit(human, "AMICITIA");
+    check("new human word starts immediately", human.eval("state.incantamenta.S === 'AMICITIA' && state.pronouncedIndex.S === 0 && !document.querySelector('#btn-pass').disabled"));
+    submit(ai, "ZZZ");
+    check("AI starts alphabetically", ai.eval("state.turn === 'N' && state.pronouncedIndex.N === 0 && state.pronouncedIndex.S === -1 && document.querySelector('#btn-pass').disabled"));
+    await waitForHuman(ai);
+    check("human turn follows AI", ai.eval("state.turn === 'S' && state.pronouncedIndex.S === 0 && !document.querySelector('#btn-pass').disabled"));
+    check("AI excludes used words", ai.eval("state.usedWords = AI_WORDS.slice(0, -1); chooseAiWord() === AI_WORDS[AI_WORDS.length - 1]"));
+    check("AI exhaustion stops explicitly", ai.eval("state.usedWords = [...AI_WORDS]; state.incantamenta.N = null; state.turn = 'N'; startTurn('N'); render(); state.blocked && document.querySelector('#turn-indicator').textContent.includes('no unused words') && document.querySelector('#btn-pass').disabled"));
+    check("rulebook and markdown match", human.eval("document.querySelector('#rulebook-content').textContent.includes('A word may be used only once per game') && decodeURIComponent(document.querySelector('#download-rulebook').href.split(',')[1]).includes('A word may be used only once per game')"));
+  } catch (error) {
+    checks.push({ name: "unexpected error", passed: false, error: String(error) });
+  }
+  document.querySelector("#result").textContent = JSON.stringify(checks);
+});
+</script>

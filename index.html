@@ -23,7 +23,7 @@
   <section class="table">
     <div class="field">
       <div class="incantamentum">
-        <div class="incantamentum-label">Incantamentum <small id="example-north">example</small></div>
+        <div class="incantamentum-label">Incantamentum</div>
         <div class="incantamentum-tiles" id="incantamentum-north" role="img"></div>
         <div class="incantamentum-message" id="spell-message-north" aria-live="polite"></div>
       </div>
@@ -41,20 +41,20 @@
         <span class="stat">Salus <b data-k="salus">100</b></span>
       </div>
       <div class="incantamentum">
-        <div class="incantamentum-label">Incantamentum <small id="example-south">example</small></div>
+        <div class="incantamentum-label">Incantamentum</div>
         <div class="incantamentum-tiles" id="incantamentum-south" role="img"></div>
         <div class="incantamentum-message" id="spell-message-south" aria-live="polite"></div>
-        <form id="choose-word" hidden>
-          <label for="new-word">Choose a Latin word</label>
-          <input id="new-word" type="text" required autocomplete="off">
-          <button type="submit">Pronounce</button>
-          <small>Latin spelling is not checked yet.</small>
-        </form>
       </div>
     </div>
 
     <aside class="controls" aria-label="Imperia">
       <h2>Imperia</h2>
+      <form id="choose-word" hidden>
+        <label for="new-word">Choose a Latin word</label>
+        <input id="new-word" type="text" required autocomplete="off">
+        <button type="submit">Pronounce</button>
+        <small>Latin spelling is not checked yet. Case and accents are ignored when comparing words.</small>
+      </form>
       <button id="btn-pass">Praetermitte <small>pass turn</small></button>
       <p class="rule">Temporary prototype rules: move one step in any direction. Step onto a foe to banish it. Reach the far row, or leave no foe standing.</p>
       <p class="rule">Spell deployment, attacks and shields are not implemented yet.</p>
@@ -68,6 +68,7 @@
 
   <footer id="status" class="status" role="status">…</footer>
 </main>
+<script src="latin-words.js"></script>
 <script src="game.js"></script>
 <script src="rulebook.js"></script>
 </body>

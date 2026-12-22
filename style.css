@@ -80,9 +80,9 @@ body {
 .incantamentum-label { font-variant: small-caps; color: var(--oxblood); }
 .incantamentum-label small { font-variant: normal; font-style: italic; opacity: 0.7; }
 .incantamentum-message { font-size: 0.85rem; font-style: italic; }
-#choose-word { margin-top: 0.4rem; }
+#choose-word:not([hidden]) { display: flex; flex-direction: column; gap: 0.3rem; }
 #choose-word input, #choose-word button { font: inherit; }
-#choose-word input { width: 9rem; }
+#choose-word input { width: 100%; }
 #choose-word small { display: block; font-style: italic; }
 .incantamentum-tiles {
   display: flex;

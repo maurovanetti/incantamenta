@@ -2,18 +2,19 @@
 
 const SIZE = 7;
 const CORPUSCULUM_GLYPH = "✦";
-const EXAMPLE_INCANTAMENTA = { N: "IGNIS", S: "LUX" };
 const TEMPORARY_LETTER_IMPETUS = 10;
+const wordOrder = new Intl.Collator("la", { sensitivity: "base" });
 
 const state = {
   grid: [], // Each locus holds "N", "S", or null; row 0 is North's home.
-  turn: "S",
+  turn: null,
+  setup: true,
+  blocked: false,
   selected: null,
-  incantamenta: { ...EXAMPLE_INCANTAMENTA },
-  pronouncedIndex: { N: -1, S: 0 },
-  spellPhase: { N: "pronouncing", S: "pronouncing" },
-  exampleWord: { N: true, S: true },
-  lastLaunched: { N: null, S: null },
+  incantamenta: { N: null, S: null },
+  pronouncedIndex: { N: -1, S: -1 },
+  spellPhase: { N: "waiting", S: "choosing" },
+  usedWords: [],
   impetus: { N: 0, S: 0 },
   salus: { N: 100, S: 100 },
   over: false,
@@ -26,6 +27,13 @@ const passBtn = document.getElementById("btn-pass");
 const chooseWord = document.getElementById("choose-word");
 const newWord = document.getElementById("new-word");
 let aiTimer = null;
+let startingAiWord = null;
+
+function chooseAiWord() {
+  const available = AI_WORDS.filter((word) =>
+    !state.usedWords.some((used) => wordOrder.compare(word, used) === 0));
+  return available.length ? available[Math.floor(Math.random() * available.length)] : null;
+}
 
 function newGame() {
   clearTimeout(aiTimer);
@@ -34,27 +42,29 @@ function newGame() {
     state.grid[0][c] = "N";
     state.grid[SIZE - 1][c] = "S";
   }
-  state.turn = "S";
+  state.turn = null;
+  state.setup = true;
+  state.blocked = false;
   state.selected = null;
-  state.incantamenta = { ...EXAMPLE_INCANTAMENTA };
-  state.pronouncedIndex = { N: -1, S: 0 };
-  state.spellPhase = { N: "pronouncing", S: "pronouncing" };
-  state.exampleWord = { N: true, S: true };
-  state.lastLaunched = { N: null, S: null };
+  state.incantamenta = { N: null, S: null };
+  state.pronouncedIndex = { N: -1, S: -1 };
+  state.spellPhase = { N: "waiting", S: "choosing" };
+  state.usedWords = [];
+  startingAiWord = chooseAiWord();
   chooseWord.reset();
   newWord.setCustomValidity("");
   state.impetus = { N: 0, S: 0 };
   state.salus = { N: 100, S: 100 };
   state.over = false;
   render();
-  say("Tua vice est. Elige corpusculum. · Your turn: choose a corpusculum.");
+  say("Choose your secret starting word. The AI has chosen its word.");
 }
 
-function startSpell(side, word, example) {
+function startSpell(side, word) {
   state.incantamenta[side] = word;
   state.pronouncedIndex[side] = 0;
   state.spellPhase[side] = "pronouncing";
-  state.exampleWord[side] = example;
+  state.usedWords.push(word);
   state.impetus[side] = 0;
 }
 
@@ -66,14 +76,17 @@ function startTurn(side) {
   const word = state.incantamenta[side];
   if (word === null) {
     if (side === "N") {
-      const example = state.lastLaunched.N === EXAMPLE_INCANTAMENTA.N ?
-        EXAMPLE_INCANTAMENTA.S : EXAMPLE_INCANTAMENTA.N;
-      startSpell(side, example, true);
+      const word = chooseAiWord();
+      if (word === null) {
+        state.blocked = true;
+        state.spellPhase.N = "blocked";
+      } else {
+        startSpell(side, word);
+      }
     } else {
       state.spellPhase[side] = "choosing";
     }
   } else if (state.pronouncedIndex[side] === lettersFor(word).length - 1) {
-    state.lastLaunched[side] = word;
     state.incantamenta[side] = null;
     state.pronouncedIndex[side] = -1;
     state.spellPhase[side] = "launched";
@@ -116,18 +129,13 @@ function winner(lastSide, to) {
   return null;
 }
 
-function endTurn(side, to) {
-  const w = winner(side, to);
-  state.selected = null;
-  if (w) {
-    state.over = true;
-    render();
-    say(w === "S" ? "Victoria! Vicisti. · You prevail." : "Victus es. · The north prevails.");
-    return;
-  }
-  state.turn = side === "S" ? "N" : "S";
+function beginTurn() {
   startTurn(state.turn);
   render();
+  if (state.blocked) {
+    say("The AI has no unused words remaining. Start a new game to continue.");
+    return;
+  }
   if (state.turn === "N") {
     say("Adversarius cogitat… · The foe ponders…");
     aiTimer = setTimeout(aiMove, 600);
@@ -141,8 +149,21 @@ function endTurn(side, to) {
   }
 }
 
+function endTurn(side, to) {
+  const w = winner(side, to);
+  state.selected = null;
+  if (w) {
+    state.over = true;
+    render();
+    say(w === "S" ? "Victoria! Vicisti. · You prevail." : "Victus es. · The north prevails.");
+    return;
+  }
+  state.turn = side === "S" ? "N" : "S";
+  beginTurn();
+}
+
 function onLocus(r, c) {
-  if (state.over || state.turn !== "S" || state.spellPhase.S === "choosing") return;
+  if (state.over || state.setup || state.blocked || state.turn !== "S" || state.spellPhase.S === "choosing") return;
   const sel = state.selected;
   if (sel) {
     const mv = movesFor(sel.r, sel.c).find((m) => m.r === r && m.c === c);
@@ -157,7 +178,7 @@ function onLocus(r, c) {
 }
 
 function aiMove() {
-  if (state.over) return;
+  if (state.over || state.setup || state.blocked || state.turn !== "N") return;
   const all = [];
   for (let r = 0; r < SIZE; r++)
     for (let c = 0; c < SIZE; c++)
@@ -178,9 +199,10 @@ function say(msg) {
 }
 
 function render() {
-  turnIndicator.textContent = state.over ? "Game over" :
+  turnIndicator.textContent = state.over ? "Game over" : state.setup ? "Choose starting words" :
+    state.blocked ? "AI has no unused words" :
     state.turn === "S" ? "Your turn · South" : "AI's turn · North";
-  turnIndicator.className = `turn-indicator ${state.over ? "over" : state.turn === "N" ? "north" : "south"}`;
+  turnIndicator.className = `turn-indicator ${state.over || state.setup || state.blocked ? "over" : state.turn === "N" ? "north" : "south"}`;
   boardEl.replaceChildren();
   const targets = state.selected ? movesFor(state.selected.r, state.selected.c) : [];
   for (let r = 0; r < SIZE; r++) {
@@ -211,12 +233,13 @@ function render() {
       `current letter ${letters[current]}, position ${current + 1} of ${letters.length}`;
     const tiles = document.getElementById(side === "N" ? "incantamentum-north" : "incantamentum-south");
     const sideName = side === "N" ? "North" : "South";
-    const phaseMessage = state.spellPhase[side] === "launched" ? "Spell launched; effects not yet defined." :
+    const phaseMessage = state.setup ? "Starting words are secret until both are chosen." :
+      state.spellPhase[side] === "blocked" ? "No unused AI words remain." :
+      state.spellPhase[side] === "launched" ? "Spell launched; effects not yet defined." :
       state.spellPhase[side] === "choosing" ? "Choose a new word." : "";
     document.getElementById(side === "N" ? "spell-message-north" : "spell-message-south").textContent = phaseMessage;
-    document.getElementById(side === "N" ? "example-north" : "example-south").hidden = !word || !state.exampleWord[side];
     tiles.setAttribute("aria-label", word ?
-      `${sideName} incantamentum: ${word}${state.exampleWord[side] ? " (example)" : ""}; ${progress}; each letter: +${TEMPORARY_LETTER_IMPETUS} Impetus (temporary)` :
+      `${sideName} incantamentum: ${word}; ${progress}; each letter: +${TEMPORARY_LETTER_IMPETUS} Impetus (temporary)` :
       `${sideName} incantamentum: ${phaseMessage}`);
     tiles.replaceChildren(...letters.map((letter, index) => {
       const tile = document.createElement("span");
@@ -235,9 +258,12 @@ function render() {
     el.querySelector('[data-k="salus"]').textContent = state.salus[side];
     el.classList.toggle("active", !state.over && state.turn === side);
   }
-  const choosing = !state.over && state.turn === "S" && state.spellPhase.S === "choosing";
+  const choosing = !state.over && !state.blocked &&
+    (state.setup || (state.turn === "S" && state.spellPhase.S === "choosing"));
   chooseWord.hidden = !choosing;
-  passBtn.disabled = state.over || state.turn !== "S" || choosing;
+  chooseWord.querySelector("label").textContent = state.setup ? "Choose your secret starting word" : "Choose a Latin word";
+  chooseWord.querySelector("button").textContent = state.setup ? "Choose word" : "Pronounce";
+  passBtn.disabled = state.over || state.setup || state.blocked || state.turn !== "S" || choosing;
 }
 
 const gameMenu = document.getElementById("game-menu");
@@ -255,19 +281,42 @@ gameMenu.addEventListener("keydown", (event) => {
   }
 });
 passBtn.addEventListener("click", () => {
-  if (!state.over && state.turn === "S" && state.spellPhase.S !== "choosing") endTurn("S", null);
+  if (!state.over && !state.setup && !state.blocked && state.turn === "S" && state.spellPhase.S !== "choosing") endTurn("S", null);
 });
 newWord.addEventListener("input", () => newWord.setCustomValidity(""));
 chooseWord.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (state.over || state.turn !== "S" || state.spellPhase.S !== "choosing") return;
+  if (state.over || state.blocked || (!state.setup && (state.turn !== "S" || state.spellPhase.S !== "choosing"))) return;
   const word = newWord.value.trim().normalize("NFC").toUpperCase();
   if (!/^\p{Script=Latin}[\p{Script=Latin}\p{M}]*$/u.test(word)) {
     newWord.setCustomValidity("Enter one word using Latin letters.");
     newWord.reportValidity();
     return;
   }
-  startSpell("S", word, false);
+  if (state.setup && wordOrder.compare(word, startingAiWord) === 0) {
+    startingAiWord = chooseAiWord();
+    newWord.setCustomValidity("Both players chose the same word. Choose another starting word.");
+    newWord.reportValidity();
+    say("Both players chose the same word. Both must choose again.");
+    return;
+  }
+  if (state.usedWords.some((used) => wordOrder.compare(word, used) === 0)) {
+    newWord.setCustomValidity("This word has already been used in this game.");
+    newWord.reportValidity();
+    return;
+  }
+  if (state.setup) {
+    state.incantamenta = { N: startingAiWord, S: word };
+    state.usedWords.push(startingAiWord, word);
+    state.spellPhase = { N: "pronouncing", S: "pronouncing" };
+    state.turn = wordOrder.compare(word, startingAiWord) < 0 ? "S" : "N";
+    state.setup = false;
+    startingAiWord = null;
+    chooseWord.reset();
+    beginTurn();
+    return;
+  }
+  startSpell("S", word);
   chooseWord.reset();
   render();
   say("Tua vice est. · Your turn.");
