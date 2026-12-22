@@ -129,6 +129,20 @@ body {
 .controls button:hover:not(:disabled) { background: var(--ink); color: var(--parchment); }
 .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
 .rule { font-size: 0.8rem; font-style: italic; margin: 0; }
+.rulebook { border-top: 1px solid var(--gilt); padding-top: 0.6rem; }
+.rulebook summary { cursor: pointer; font-variant: small-caps; color: var(--oxblood); }
+.rulebook h3 { font-size: 1rem; margin: 0.8rem 0 0.3rem; }
+.rulebook ul { padding-left: 1.2rem; margin: 0 0 0.8rem; font-size: 0.85rem; }
+.rulebook li + li { margin-top: 0.3rem; }
+.download-rulebook {
+  display: block;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  text-decoration: none;
+  font-variant: small-caps;
+}
+.download-rulebook:hover { background: var(--ink); color: var(--parchment); }
 
 .status {
   border-top: 1px solid var(--gilt);
