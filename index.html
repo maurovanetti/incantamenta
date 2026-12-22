@@ -9,6 +9,12 @@
 <body>
 <main class="folio">
   <header class="title">
+    <details class="game-menu" id="game-menu">
+      <summary aria-label="Game menu"><span aria-hidden="true">☰</span></summary>
+      <div class="game-menu-items">
+        <button id="btn-new">Novus ludus <small>new game</small></button>
+      </div>
+    </details>
     <h1>Incantamenta</h1>
     <p>Certamen magorum · a duel of spells</p>
   </header>
@@ -17,26 +23,24 @@
     <div class="field">
       <div class="stats" id="stats-north" data-side="N">
         <span class="stat-name">Septentrio <small>North · AI</small></span>
-        <span class="stat">Magi <b data-k="pieces">0</b></span>
-        <span class="stat">Vis <b data-k="mana">0</b></span>
-        <span class="stat">Capti <b data-k="captured">0</b></span>
+        <span class="stat">Impetus <b data-k="impetus">0</b></span>
+        <span class="stat">Salus <b data-k="salus">100</b></span>
       </div>
 
       <div id="board" class="board" role="grid" aria-label="Tabula 7×7"></div>
 
       <div class="stats" id="stats-south" data-side="S">
         <span class="stat-name">Auster <small>South · You</small></span>
-        <span class="stat">Magi <b data-k="pieces">0</b></span>
-        <span class="stat">Vis <b data-k="mana">0</b></span>
-        <span class="stat">Capti <b data-k="captured">0</b></span>
+        <span class="stat">Impetus <b data-k="impetus">0</b></span>
+        <span class="stat">Salus <b data-k="salus">100</b></span>
       </div>
     </div>
 
     <aside class="controls" aria-label="Imperia">
       <h2>Imperia</h2>
-      <button id="btn-new">Novus ludus <small>new game</small></button>
       <button id="btn-pass">Praetermitte <small>pass turn</small></button>
       <p class="rule">Temporary prototype rules: move one step in any direction. Step onto a foe to banish it. Reach the far row, or leave no foe standing.</p>
+      <p class="rule">Spell deployment, attacks and shields are not implemented yet.</p>
       <details class="rulebook">
         <summary>Rulebook</summary>
         <div id="rulebook-content"></div>
