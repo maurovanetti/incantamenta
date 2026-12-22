@@ -40,6 +40,16 @@ body {
   font-weight: 600;
 }
 .title p { margin: 0; font-style: italic; font-size: 0.9rem; }
+.turn-indicator {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid currentColor;
+  color: var(--oxblood);
+  font-weight: bold;
+}
+.turn-indicator.north { color: var(--verdigris); }
+.turn-indicator.over { color: var(--ink); }
 
 .game-menu { position: absolute; top: 0; left: 0; z-index: 1; text-align: left; }
 .game-menu summary {
@@ -66,6 +76,55 @@ body {
 .table { display: flex; gap: 1.5rem; align-items: flex-start; }
 .field { display: flex; flex-direction: column; gap: 0.5rem; }
 
+.incantamentum { text-align: center; }
+.incantamentum-label { font-variant: small-caps; color: var(--oxblood); }
+.incantamentum-label small { font-variant: normal; font-style: italic; opacity: 0.7; }
+.incantamentum-message { font-size: 0.85rem; font-style: italic; }
+#choose-word { margin-top: 0.4rem; }
+#choose-word input, #choose-word button { font: inherit; }
+#choose-word input { width: 9rem; }
+#choose-word small { display: block; font-style: italic; }
+.incantamentum-tiles {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  max-width: calc(7 * var(--cell) + 8px);
+  margin: 0.25rem auto 0;
+}
+.letter-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid var(--gilt);
+  border-radius: 0.2rem;
+  background: #f3e7c7;
+  box-shadow: 0 2px 0 var(--parchment-dark);
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: bold;
+}
+.letter-tile.current {
+  border: 2px solid var(--oxblood);
+  background: #e7c675;
+  box-shadow: 0 2px 0 var(--oxblood);
+}
+.letter-tile.past {
+  border-style: dashed;
+  background: var(--parchment-dark);
+  color: #5c5141;
+  box-shadow: none;
+}
+.letter-value {
+  position: absolute;
+  right: 0.1rem;
+  bottom: 0.05rem;
+  font-size: 0.55rem;
+  line-height: 1;
+}
+
 .stats {
   display: flex;
   justify-content: space-between;
@@ -77,6 +136,7 @@ body {
 }
 .stats small { font-style: italic; font-variant: normal; opacity: 0.7; }
 .stat-name { font-weight: bold; }
+.stats.active { background: var(--parchment-dark); }
 .stats[data-side="N"].active .stat-name { color: var(--verdigris); }
 .stats[data-side="S"].active .stat-name { color: var(--oxblood); }
 .stats b { font-variant-numeric: oldstyle-nums; }

@@ -17,10 +17,16 @@
     </details>
     <h1>Incantamenta</h1>
     <p>Certamen magorum · a duel of spells</p>
+    <div id="turn-indicator" class="turn-indicator" role="status"></div>
   </header>
 
   <section class="table">
     <div class="field">
+      <div class="incantamentum">
+        <div class="incantamentum-label">Incantamentum <small id="example-north">example</small></div>
+        <div class="incantamentum-tiles" id="incantamentum-north" role="img"></div>
+        <div class="incantamentum-message" id="spell-message-north" aria-live="polite"></div>
+      </div>
       <div class="stats" id="stats-north" data-side="N">
         <span class="stat-name">Septentrio <small>North · AI</small></span>
         <span class="stat">Impetus <b data-k="impetus">0</b></span>
@@ -33,6 +39,17 @@
         <span class="stat-name">Auster <small>South · You</small></span>
         <span class="stat">Impetus <b data-k="impetus">0</b></span>
         <span class="stat">Salus <b data-k="salus">100</b></span>
+      </div>
+      <div class="incantamentum">
+        <div class="incantamentum-label">Incantamentum <small id="example-south">example</small></div>
+        <div class="incantamentum-tiles" id="incantamentum-south" role="img"></div>
+        <div class="incantamentum-message" id="spell-message-south" aria-live="polite"></div>
+        <form id="choose-word" hidden>
+          <label for="new-word">Choose a Latin word</label>
+          <input id="new-word" type="text" required autocomplete="off">
+          <button type="submit">Pronounce</button>
+          <small>Latin spelling is not checked yet.</small>
+        </form>
       </div>
     </div>
 
