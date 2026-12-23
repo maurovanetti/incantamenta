@@ -59,9 +59,11 @@ original campus. X sacrifices an entire friendly campus to remove one enemy
 corpusculum, provided all remaining enemy corpuscula stay anchored.
 V sacrifices one friendly corpusculum and fills every empty locus around its
 original position, including diagonals, up to eight. Occupied loci are unchanged.
-T moves one end of a friendly T's horizontal three-piece bar to the empty locus
-beyond its other end; the stem points toward the player's starting row.
-The T may be part of a larger group.
+T selects a friendly corpusculum and automatically adds one corpusculum on each
+side. It adds two corpuscula on each side instead when the four destinations are
+empty.
+Any corpusculum disconnected by a letter effect swaps to the enemy when an
+enemy campus is adjacent; otherwise it is removed.
 Each defined letter has a provisional Impetus modifier, shown beside its tile
 and listed in the rulebook. Unsupported letters temporarily move one locus
 orthogonally and add 5 Impetus.

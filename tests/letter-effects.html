@@ -118,16 +118,16 @@ window.addEventListener("load", async () => {
     setup("S", "Ð", [[0, 0, "S"], [0, 1, "N"], [1, 0, "N"]]);
     check("a blocked temporary effect can spawn", run("legalActions('S').every(a => a.type === 'spawn') && !document.querySelector('#pass-notice').hidden && !executeAction('S', {type:'pass'}) && executeAction('S', {type:'spawn', to:{r:6,c:0}})"));
     setup("S", "ÐB", [[6, 2, "S"], [6, 3, "S"]]);
-    check("undefined and defined spell tiles show their respective bonuses", run("state.impetus.S === 5 && document.querySelector('#stats-south [data-k=impetus]').textContent === '5' && Array.from(document.querySelectorAll('#incantamentum-south .letter-value'), tile => tile.textContent).join(',') === '+5,+30'"));
+    check("undefined and defined spell tiles show their respective bonuses", run("state.impetus.S === 5 && document.querySelector('#stats-south [data-k=impetus]').textContent === '5' && Array.from(document.querySelectorAll('#incantamentum-south .letter-value'), tile => tile.textContent).join(',') === '+5,+25'"));
     run("startTurn('S'); activateLetter('S'); render()");
-    check("pronouncing another letter adds its bonus", run("state.pendingEffect === 'B' && state.impetus.S === 35 && document.querySelector('#stats-south [data-k=impetus]').textContent === '35'"));
+    check("pronouncing another letter adds its bonus", run("state.pendingEffect === 'B' && state.impetus.S === 30 && document.querySelector('#stats-south [data-k=impetus]').textContent === '30'"));
     run("startTurn('S'); activateLetter('S'); render()");
-    check("launching adds no letter bonus", run("state.pendingEffect === null && state.impetus.S === 35"));
+    check("launching adds no letter bonus", run("state.pendingEffect === null && state.impetus.S === 30"));
     run("startSpell('S', 'Ð'); activateLetter('S'); render()");
     check("a new spell resets Impetus before adding its first letter", run("state.impetus.S === 5 && state.pendingEffect === '?'"));
     check("all reference letters are defined; unsupported Latin letters use the temporary effect", run("LETTER_REFERENCE.every(hasDefinedEffect) && !hasDefinedEffect('Ð') && letterImpetus('Ð') === 5 && letterDescription('Ð') === DEFAULT_LETTER_DESCRIPTION && letterImpetus('Á') === 5 && letterImpetus('K') === 5"));
-    check("every letter receives its assigned provisional Impetus modifier", run("(() => { const groups = {'-10':'V', 5:'ACDR', 10:'EFGILS', 15:'HM', 20:'OPT', 25:'NX', 30:'BQ'}; return Object.entries(groups).every(([bonus, letters]) => [...letters].every(letter => letterImpetus(letter) === Number(bonus))) && Object.values(groups).join('').length === LETTER_REFERENCE.length; })()"));
-    for (const [letter, bonus] of [["F", 10], ["H", 15], ["M", 15], ["N", 25], ["Q", 30], ["X", 25]]) {
+    check("every letter receives its assigned provisional Impetus modifier", run("(() => { const groups = {'-10':'TV', 5:'ACDR', 10:'EILS', 15:'FGHM', 20:'OP', 25:'BNX', 30:'Q'}; return Object.entries(groups).every(([bonus, letters]) => [...letters].every(letter => letterImpetus(letter) === Number(bonus))) && Object.values(groups).join('').length === LETTER_REFERENCE.length; })()"));
+    for (const [letter, bonus] of [["F", 15], ["H", 15], ["M", 15], ["N", 25], ["Q", 30], ["X", 25]]) {
       setup("S", letter, [[6, 3, "S"], [0, 0, "N"]]);
       check(`${letter} adds and displays +${bonus} Impetus`, run(`state.impetus.S === ${bonus} && document.querySelector('#incantamentum-south .letter-value').textContent === '+${bonus}' && document.querySelector('#btn-pass').title.includes('Forfeit ${bonus} Impetus')`));
     }
@@ -227,9 +227,9 @@ window.addEventListener("load", async () => {
     check("C captures through the human UI and logs the removal", run("state.grid[5][3] === null && state.turn === 'N' && state.log.some(e => e.includes('removed an enemy corpusculum'))") && JSON.stringify(captureExpected) === run("JSON.stringify(state.grid)"));
     setup("S", "C", [[6, 2, "S"], [5, 2, "S"], [4, 2, "S"], [3, 2, "S"], [2, 2, "S"], [0, 3, "N"], [1, 3, "N"], [2, 3, "N"], [3, 3, "N"], [4, 3, "N"]]);
     click(2, 3);
-    check("C checks for enemy campi disconnected by the capture", run("state.grid[2][3] === null && state.removing.length === 2 && state.grid[3][3] === 'N'"));
+    check("C captures a disconnected enemy campus when it touches friendly corpuscula", run("state.grid[2][3] === null && state.grid[3][3] === 'S' && state.grid[4][3] === 'S' && state.removing.length === 0 && state.log.some(e => e.includes('was captured by Tu (South)'))"));
     await new Promise(resolve => setTimeout(resolve, 500));
-    check("C removes enemy campi disconnected by the capture", run("state.grid[3][3] === null && state.grid[4][3] === null && state.grid[1][3] === 'N' && state.turn === 'N'"));
+    check("C keeps the captured enemy corpuscula after turn cleanup", run("state.grid[3][3] === 'S' && state.grid[4][3] === 'S' && state.grid[1][3] === 'N' && state.turn === 'N'"));
     setup("N", "C", [[0, 2, "N"], [1, 2, "N"], [2, 2, "N"], [2, 3, "S"], [3, 3, "S"], [4, 3, "S"], [5, 3, "S"], [6, 3, "S"]]);
     check("AI prefers a valuable capture over spawning", run("chooseAiAction(legalActions('N')).type === 'capture'"));
     await waitForHuman();
@@ -326,7 +326,7 @@ window.addEventListener("load", async () => {
 
     setup("S", "F", [[6, 0, "S"], [6, 1, "S"], [5, 1, "S"], [6, 2, "S"], [0, 0, "N"], [0, 1, "N"], [0, 2, "N"], [1, 2, "N"]]);
     const beforeColumn = run("JSON.stringify(state.grid)");
-    check("F is a +10 effect and permits only columns with a strict friendly majority", run("state.pendingEffect === 'F' && state.impetus.S === 10 && letterImpetus('F') === 10 && legalActions('S').filter(a => a.type === 'clear-column').map(a => a.column).join(',') === '1'"));
+    check("F is a +15 effect and permits only columns with a strict friendly majority", run("state.pendingEffect === 'F' && state.impetus.S === 15 && letterImpetus('F') === 15 && legalActions('S').filter(a => a.type === 'clear-column').map(a => a.column).join(',') === '1'"));
     check("F rejects ties, enemy majorities, empty columns, invalid actions and wrong turns", run("!executeAction('S', {type:'clear-column', column:0}) && !executeAction('S', {type:'clear-column', column:2}) && !executeAction('S', {type:'clear-column', column:3}) && !executeAction('S', {type:'clear-column', column:7}) && !executeAction('S', {type:'clear-column'}) && !executeAction('N', {type:'clear-column', column:1})") && run("JSON.stringify(state.grid)") === beforeColumn);
     check("F highlights every locus of a legal column, including empty loci", run("document.querySelectorAll('#board .column-target').length === 7 && Array.from(document.querySelectorAll('#board .locus')).every((el, i) => el.classList.contains('column-target') === (i % 7 === 1)) && document.querySelectorAll('#board .locus')[1].getAttribute('aria-label') === 'Clear column 2' && document.querySelector('#btn-redo').disabled"));
     click(3, 0);
@@ -336,15 +336,15 @@ window.addEventListener("load", async () => {
     setup("S", "F", [[6, 2, "S"], [5, 2, "S"], [4, 2, "S"], [5, 3, "S"], [4, 3, "S"], [3, 3, "S"], [0, 2, "N"], [1, 2, "N"], [1, 3, "N"], [2, 3, "N"]]);
     const columnExpected = run("positionAfterAction(state.grid, 'S', {type:'clear-column', column:2})");
     click(3, 2);
-    check("F clears both sides of the selected column and identifies collateral campi", run("state.grid.every(row => row[2] === null) && state.grid[5][3] === 'S' && state.grid[1][3] === 'N' && state.removing.length === 5 && state.turn === 'S' && state.log.some(e => e.includes('cleared column 3') && e.includes('Tu (South)') && e.includes('Hostis (North)'))"));
+    check("F clears the column and swaps the detached neighboring campi", run("state.grid.every(row => row[2] === null) && state.grid[5][3] === 'N' && state.grid[1][3] === 'S' && state.removing.length === 0 && state.turn === 'N' && state.log.some(e => e.includes('cleared column 3') && e.includes('Tu (South)') && e.includes('Hostis (North)')) && state.log.some(e => e.includes('was captured'))"));
     await new Promise(resolve => setTimeout(resolve, 500));
-    check("F removes disconnected campi of both sides and matches AI simulation", run("state.turn === 'N' && state.grid.flat().every(piece => piece === null) && state.log.some(e => e.includes('Unanchored campi removed Tu')) && state.log.some(e => e.includes('Unanchored campi removed Hostis'))") && JSON.stringify(columnExpected) === run("JSON.stringify(state.grid)"));
+    check("F preserves the captured campi and matches AI simulation", run("state.turn === 'N' && state.grid[5][3] === 'N' && state.grid[1][3] === 'S'") && JSON.stringify(columnExpected) === run("JSON.stringify(state.grid)"));
     setup("S", "F", [[6, 4, "S"]]);
     check("F may clear a column containing only friendly corpuscula", run("legalActions('S').some(a => a.type === 'clear-column' && a.column === 4)"));
     run("document.querySelectorAll('#board .locus')[4].dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}))");
     check("F can clear a highlighted column using the keyboard", run("state.turn === 'N' && state.grid[6][4] === null"));
     setup("N", "F", [[0, 3, "N"], [1, 3, "N"], [2, 3, "N"], [5, 3, "S"], [6, 3, "S"], [5, 4, "S"], [4, 4, "S"], [3, 4, "S"], [2, 4, "S"], [1, 4, "S"], [0, 4, "S"]]);
-    check("AI scores F after both players' disconnected campi are removed", run("chooseAiAction(legalActions('N')).type === 'clear-column' && chooseAiAction(legalActions('N')).column === 3"));
+    check("AI scores F after detached campi swap ownership", run("chooseAiAction(legalActions('N')).type === 'clear-column' && chooseAiAction(legalActions('N')).column === 3"));
     await waitForHuman();
     check("AI clears a legal column and resolves its consequences", run("state.grid.flat().every(piece => piece === null) && state.log.some(e => e.includes('Hostis (North) cleared column 4')) && state.log.some(e => e.includes('Unanchored campi removed Tu'))"));
 
@@ -430,58 +430,19 @@ window.addEventListener("load", async () => {
     await new Promise(resolve => setTimeout(resolve, 1000));
     check("a new game cancels the pending R explosion", run("state.setup && state.turn === null && !state.removing.length && state.grid[6][2] === 'S' && state.grid[0][2] === 'N'"));
 
-    setup("S", "T", [[3, 2, "S"], [3, 3, "S"], [3, 4, "S"], [4, 3, "S"]]);
-    check("T is defined and moves either bar end beyond the opposite end", run("state.pendingEffect === 'T' && state.impetus.S === 20 && letterImpetus('T') === 20 && legalActions('S').filter(a => a.type === 'move').map(a => `${a.from.r},${a.from.c}>${a.to.r},${a.to.c}`).sort().join(';') === '3,2>3,5;3,4>3,1'"));
-    check("T rejects upside-down and sideways shapes", run(`(() => {
-      for (const [r,c] of [[2,3], [3,2], [3,4]]) {
-        state.grid = Array.from({length:7}, () => Array(7).fill(null));
-        if (r === 2) for (const [rr,cc] of [[3,2],[3,3],[3,4],[r,c]]) state.grid[rr][cc] = 'S';
-        else for (const [rr,cc] of [[2,3],[3,3],[4,3],[r,c]]) state.grid[rr][cc] = 'S';
-        if (legalActions('S').some(a => a.type !== 'spawn' && a.type !== 'pass')) return false;
-      }
-      return true;
-    })()`));
-    setup("S", "T", [[3, 2, "S"], [3, 3, "S"], [3, 4, "S"], [4, 3, "S"], [2, 3, "S"], [2, 2, "S"], [4, 4, "S"]]);
-    check("T works when buried in friendly corpuscula and does not duplicate overlapping matches", run("legalActions('S').filter(a => a.type === 'move' && a.from.r === 3 && a.from.c === 2 && a.to.r === 3 && a.to.c === 5).length === 1"));
-    setup("S", "T", [[3, 2, "S"], [3, 3, "S"], [3, 4, "S"], [4, 3, "N"], [3, 5, "N"]]);
-    check("T rejects enemy stems, occupied destinations and illegal actions", run("legalActions('S').every(a => a.type === 'spawn' || a.type === 'pass') && !executeAction('S', {type:'move', from:{r:3,c:2}, to:{r:3,c:5}}) && !executeAction('S', {type:'move', from:{r:3,c:4}, to:{r:3,c:1}})"));
-    setup("S", "T", [[3, 2, "S"], [3, 3, "S"], [3, 4, "S"], [4, 3, "S"], [3, 5, "N"]]);
-    check("T blocks only the occupied end of an otherwise valid T", run("!legalActions('S').some(a => a.type === 'move' && a.to.c === 5) && legalActions('S').some(a => a.type === 'move' && a.from.c === 4 && a.to.c === 1)"));
-    setup("S", "T", [[0, 0, "S"], [0, 1, "S"], [0, 2, "S"], [1, 1, "S"], [0, 3, "N"]]);
-    check("T cannot grow outside the board or into an occupied locus", run("legalActions('S').every(a => a.type === 'spawn' || a.type === 'pass') && !document.querySelector('#pass-notice').hidden"));
-    setup("S", "T", [[5, 2, "S"], [5, 3, "S"], [5, 4, "S"], [6, 3, "S"], [0, 0, "N"]]);
-    const beforeT = run("JSON.stringify(state.grid)");
-    click(5, 2);
-    check("T highlights a legal destination and enables redo", run("document.querySelectorAll('#board .locus')[40].classList.contains('target') && !document.querySelector('#btn-redo').disabled"));
-    game.document.querySelector("#btn-redo").click();
-    check("redo cancels a T selection without changing the board", run("state.moveSelection === null && state.turn === 'S' && document.querySelector('#btn-redo').disabled") && run("JSON.stringify(state.grid)") === beforeT);
-    click(5, 2);
-    game.document.querySelector("#btn-pass").click();
-    check("choosing spawn cancels T without moving", run("state.turn === 'S' && state.spawnSelection && state.moveSelection === null") && run("JSON.stringify(state.grid)") === beforeT);
-    setup("S", "T", [[5, 2, "S"], [5, 3, "S"], [5, 4, "S"], [6, 3, "S"], [0, 0, "N"]]);
-    const tExpected = run("positionAfterAction(state.grid, 'S', {type:'move', from:{r:5,c:2}, to:{r:5,c:5}})");
-    click(5, 2);
-    click(5, 5);
-    check("T moves the selected bar end, logs it, and matches AI simulation", run("state.grid[5][2] === null && state.grid[5][3] === 'S' && state.grid[5][4] === 'S' && state.grid[5][5] === 'S' && state.grid[6][3] === 'S' && state.turn === 'N' && state.log.some(e => e.includes('moved a corpusculum from row 6, column 3 to row 6, column 6'))") && JSON.stringify(tExpected) === run("JSON.stringify(state.grid)"));
-    setup("S", "T", [[5, 2, "S"], [5, 3, "S"], [5, 4, "S"], [6, 3, "S"], [0, 0, "N"]]);
-    run("document.querySelectorAll('#board .locus')[37].dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true})); document.querySelectorAll('#board .locus')[40].dispatchEvent(new KeyboardEvent('keydown', {key:' ', bubbles:true}))");
-    check("T supports selecting and moving a bar end by keyboard", run("state.grid[5][2] === null && state.grid[5][5] === 'S' && state.turn === 'N'"));
-    setup("S", "T", [[6, 1, "S"], [5, 1, "S"], [4, 1, "S"], [4, 2, "S"], [4, 3, "S"], [4, 4, "S"], [5, 3, "S"], [0, 0, "N"]]);
-    click(4, 2);
-    click(4, 5);
-    check("T applies detached-campus consequences after the complete move", run("state.grid[4][5] === 'S' && state.removing.length === 4 && state.turn === 'S'"));
-    await new Promise(resolve => setTimeout(resolve, 500));
-    check("T removes the disconnected campus after its animation", run("state.grid[6][1] === 'S' && state.grid[4][5] === null && state.grid[5][3] === null && state.turn === 'N'"));
-    setup("N", "T", [[3, 2, "N"], [3, 3, "N"], [3, 4, "N"], [2, 3, "N"]]);
-    check("North can use a T with its stem toward the North starting row", run("legalActions('N').filter(a => a.type === 'move').map(a => `${a.from.r},${a.from.c}>${a.to.r},${a.to.c}`).sort().join(';') === '3,2>3,5;3,4>3,1'"));
-    run("state.grid[2][3] = null; state.grid[4][3] = 'N'");
-    check("North cannot use a South-oriented T", run("legalActions('N').every(a => a.type === 'spawn' || a.type === 'pass')"));
-    setup("N", "T", [[1, 2, "N"], [1, 3, "N"], [1, 4, "N"], [0, 3, "N"], [6, 0, "S"]]);
-    await waitForHuman();
-    check("AI executes a North-oriented T", run("state.impetus.N === 20 && state.grid.flat().filter(x => x === 'N').length === 4 && (state.grid[1][1] === 'N' || state.grid[1][5] === 'N') && state.log.some(e => e.includes('Hostis (North) moved a corpusculum'))"));
+    setup("S", "T", [[3, 3, "S"], [4, 3, "S"], [5, 3, "S"], [6, 3, "S"]]);
+    check("T is a -10 effect and adds 2+2 around a central corpusculum", run("state.pendingEffect === 'T' && state.impetus.S === -10 && letterImpetus('T') === -10 && legalActions('S').some(a => a.type === 'grow-t' && a.center.r === 3 && a.center.c === 3 && a.additions.length === 4)"));
+    click(3, 3);
+    check("T selects only the center and grows automatically", run("state.grid[3][1] === 'S' && state.grid[3][2] === 'S' && state.grid[3][4] === 'S' && state.grid[3][5] === 'S' && state.turn === 'N'"));
+    setup("S", "T", [[3, 3, "S"], [3, 1, "S"], [3, 5, "S"], [4, 3, "S"], [5, 3, "S"], [6, 3, "S"]]);
+    check("T falls back to 1+1 when two positions are not open on both sides", run("legalActions('S').some(a => a.type === 'grow-t' && a.center.r === 3 && a.center.c === 3 && a.additions.length === 2)"));
+    setup("S", "T", [[3, 0, "S"], [4, 0, "S"], [5, 0, "S"], [6, 0, "S"]]);
+    check("T cannot grow outside the board", run("legalActions('S').every(a => a.type === 'spawn' || a.type === 'pass')"));
+    setup("N", "T", [[3, 3, "N"], [2, 3, "N"], [1, 3, "N"], [0, 3, "N"]]);
+    check("North receives the same automatic horizontal growth", run("(() => { const action = legalActions('N').find(a => a.type === 'grow-t' && a.center.r === 3 && a.center.c === 3); return action && action.additions.length === 4 && executeAction('N', action) && state.grid[3][1] === 'N' && state.grid[3][5] === 'N'; })()"));
 
     setup("S", "G", [[3, 3, "S"], [2, 2, "N"], [2, 3, "S"], [2, 4, "N"], [3, 2, "N"], [3, 4, "N"], [4, 2, "N"], [4, 3, "N"], [4, 4, "N"]]);
-    check("G jumps in all eight directions over either side", run("state.pendingEffect === 'G' && state.impetus.S === 10 && letterImpetus('G') === 10 && legalActions('S').filter(a => a.type === 'move' && a.from.r === 3 && a.from.c === 3).map(a => `${a.to.r},${a.to.c}`).sort().join(';') === '1,1;1,3;1,5;3,1;3,5;5,1;5,3;5,5'"));
+    check("G jumps in all eight directions over either side", run("state.pendingEffect === 'G' && state.impetus.S === 15 && letterImpetus('G') === 15 && legalActions('S').filter(a => a.type === 'move' && a.from.r === 3 && a.from.c === 3).map(a => `${a.to.r},${a.to.c}`).sort().join(';') === '1,1;1,3;1,5;3,1;3,5;5,1;5,3;5,5'"));
     setup("S", "G", [[3, 0, "S"], [3, 1, "N"], [3, 2, "S"], [3, 3, "N"], [6, 6, "S"], [0, 0, "N"]]);
     check("G jumps an entire mixed line to its first empty locus only", run("legalActions('S').some(a => a.type === 'move' && a.from.r === 3 && a.from.c === 0 && a.to.r === 3 && a.to.c === 4) && !executeAction('S', {type:'move', from:{r:3,c:0}, to:{r:3,c:5}}) && !executeAction('S', {type:'move', from:{r:3,c:0}, to:{r:3,c:2}})"));
     setup("S", "G", [[3, 0, "S"], [3, 1, "N"], [3, 3, "N"]]);
@@ -505,9 +466,9 @@ window.addEventListener("load", async () => {
     setup("S", "G", [[6, 0, "S"], [0, 1, "N"], [1, 1, "N"], [2, 1, "N"], [3, 1, "N"], [4, 1, "N"], [5, 1, "N"]]);
     click(6, 0);
     click(4, 2);
-    check("G waits until the jump is complete before detached-campus cleanup", run("state.grid[4][2] === 'S' && state.grid[5][1] === 'N' && state.removing.some(p => p.r === 4 && p.c === 2)"));
+    check("G captures a detached jumper beside an enemy campus", run("state.grid[4][2] === 'N' && state.grid[5][1] === 'N' && state.removing.length === 0 && state.log.some(e => e.includes('was captured by Hostis (North)'))"));
     await new Promise(resolve => setTimeout(resolve, 500));
-    check("G removes a detached jumper without removing the jumped enemy", run("state.grid[4][2] === null && state.grid[5][1] === 'N' && state.turn === 'N'"));
+    check("G keeps the captured jumper after turn cleanup", run("state.grid[4][2] === 'N' && state.grid[5][1] === 'N' && state.turn === 'N'"));
     setup("N", "G", [[0, 2, "N"], [0, 3, "N"], [1, 3, "N"], [2, 3, "N"], [6, 6, "S"]]);
     await waitForHuman();
     check("AI executes a legal G jump", run("state.turn === 'S' && state.grid.flat().filter(x => x === 'N').length === 4 && state.log.some(e => e.includes('Hostis (North) moved a corpusculum'))"));
@@ -539,9 +500,9 @@ window.addEventListener("load", async () => {
     setup("S", "H", [[6, 0, "S"], [0, 0, "N"]]);
     click(6, 0);
     click(0, 1);
-    check("H performs detached-campus cleanup only after completing the move", run("state.grid[0][1] === 'S' && state.removing.some(p => p.r === 0 && p.c === 1)"));
+    check("H captures a detached corpusculum beside an enemy campus", run("state.grid[0][1] === 'N' && state.removing.length === 0 && state.log.some(e => e.includes('was captured by Hostis (North)'))"));
     await new Promise(resolve => setTimeout(resolve, 500));
-    check("H removes the detached corpusculum after the animation", run("state.grid[0][1] === null && state.turn === 'N'"));
+    check("H keeps the captured corpusculum after turn cleanup", run("state.grid[0][1] === 'N' && state.turn === 'N'"));
     setup("S", "H", [[6, 0, "S"]]);
     check("H offers a fallback if there is no enemy", run("legalActions('S').every(a => a.type === 'spawn' || a.type === 'pass') && !document.querySelector('#btn-pass').disabled"));
     setup("N", "H", [[0, 2, "N"], [0, 3, "N"], [1, 3, "N"], [2, 3, "N"], [3, 3, "N"], [3, 4, "S"], [4, 4, "S"], [5, 4, "S"], [6, 4, "S"]]);
@@ -601,7 +562,7 @@ window.addEventListener("load", async () => {
     setup("S", "V", [[6, 3, "S"], [6, 2, "S"], [5, 2, "N"]]);
     check("V leaves occupied neighbors untouched", run("!emptySurroundingLoci(state.grid, {r:6,c:3}).some(p => (p.r === 6 && p.c === 2) || (p.r === 5 && p.c === 2)) && emptySurroundingLoci(state.grid, {r:6,c:3}).length === 3"));
     click(6, 3);
-    check("V fills all three available neighbors without replacing pieces", run("state.grid[6][2] === 'S' && state.grid[5][2] === 'N' && state.grid[5][3] === 'S' && state.grid[5][4] === 'S' && state.grid[6][4] === 'S'"));
+    check("V fills available neighbors and captures the detached enemy beside a friendly campus", run("state.grid[6][2] === 'S' && state.grid[5][2] === 'S' && state.grid[5][3] === 'S' && state.grid[5][4] === 'S' && state.grid[6][4] === 'S' && state.log.some(e => e.includes('row 6, column 3 was captured by Tu (South)'))"));
     setup("S", "V", [[3, 3, "S"], [0, 0, "N"]]);
     check("V supports all eight surrounding loci", run("emptySurroundingLoci(state.grid, {r:3,c:3}).length === 8"));
     click(3, 3);
@@ -627,12 +588,12 @@ window.addEventListener("load", async () => {
     check("passing a full row avoids V's penalty", run("state.impetus.S === 0 && state.grid[6].every(x => x === 'S') && state.log.some(e => e.includes('avoided the 10 Impetus penalty'))"));
     setup("S", "B", [[6, 2, "S"], [6, 3, "S"], [6, 4, "S"], [0, 0, "N"]]);
     run("state.impetus.S += 40; render()");
-    check("spawn button is bilingual, explains the cost, and pass is illegal with room on the row", run("document.querySelector('#btn-pass').textContent.includes('Crea corpusculum') && document.querySelector('#btn-pass').textContent.includes('spawn a corpuscule') && document.querySelector('#btn-pass').title.includes('30 Impetus') && !executeAction('S', {type:'pass'})"));
+    check("spawn button is bilingual, explains the cost, and pass is illegal with room on the row", run("document.querySelector('#btn-pass').textContent.includes('Crea corpusculum') && document.querySelector('#btn-pass').textContent.includes('spawn a corpuscule') && document.querySelector('#btn-pass').title.includes('25 Impetus') && !executeAction('S', {type:'pass'})"));
     click(5, 3);
     game.document.querySelector("#btn-pass").click();
     check("spawn locks out effect actions and cancels provisional changes", run("state.spawnSelection && state.sequenceSelection.length === 0 && state.grid[5][3] === null && document.querySelector('#btn-pass').disabled && document.querySelector('#btn-redo').disabled && legalActions('S').every(a => a.type === 'spawn') && !executeAction('S', {type:'prune', first:{r:5,c:3}, remove1:{r:6,c:2}, remove2:{r:6,c:4}}) && !executeAction('S', {type:'spawn', to:{r:5,c:3}}) && !executeAction('S', {type:'spawn', to:{r:6,c:3}})"));
     run("document.querySelectorAll('#board .locus')[42].dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}))");
-    check("keyboard spawn forfeits only B's bonus and preserves previous Impetus", run("state.grid[6][0] === 'S' && state.grid[5][3] === null && state.impetus.S === 40 && state.turn === 'N' && state.log.some(e => e.includes('forfeited 30 Impetus'))"));
+    check("keyboard spawn forfeits only B's bonus and preserves previous Impetus", run("state.grid[6][0] === 'S' && state.grid[5][3] === null && state.impetus.S === 40 && state.turn === 'N' && state.log.some(e => e.includes('forfeited 25 Impetus'))"));
     setup("S", "A", Array.from({ length: 7 }, (_, c) => [6, c, "S"]));
     run("state.impetus.S += 40; render()");
     check("full-row pass remains available even when A is legal", run("legalActions('S').some(a => a.type === 'grow') && legalActions('S').some(a => a.type === 'pass') && !legalActions('S').some(a => a.type === 'spawn') && document.querySelector('#btn-pass').textContent.includes('Praetermitte')"));

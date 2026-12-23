@@ -92,17 +92,17 @@ const BORDER = [
   ...Array.from({ length: SIZE - 1 }, (_, i) => ({ r: SIZE - 1, c: SIZE - 2 - i })),
   ...Array.from({ length: SIZE - 2 }, (_, i) => ({ r: SIZE - 2 - i, c: 0 })),
 ];
-const MOVE_EFFECTS = new Set(["G", "H", "L", "M", "N", "P", "Q", "S", "T", "?"]);
+const MOVE_EFFECTS = new Set(["G", "H", "L", "M", "N", "P", "Q", "S", "?"]);
 const SEQUENCE_FIELDS = { B: ["first", "remove1", "remove2"], D: ["from1", "to1", "from2", "to2"] };
 const DEFAULT_LETTER_DESCRIPTION = "Move one corpusculum one locus in any orthogonal direction.";
 const LETTER_EFFECTS = {
   A: { impetus: 5, description: "Grow a campus twice, recalculating it each time, then remove a pre-existing corpusculum from it." },
-  B: { impetus: 30, description: "Grow a campus once, then remove two pre-existing corpuscula from it." },
+  B: { impetus: 25, description: "Grow a campus once, then remove two pre-existing corpuscula from it." },
   C: { impetus: 5, description: "Remove an enemy corpusculum beside or behind one of yours." },
   D: { impetus: 5, description: "Move two distinct corpuscula one locus each in any orthogonal direction." },
   E: { impetus: 10, description: "With three in a row or column, add one perpendicular to the line." },
-  F: { impetus: 10, description: "Clear a column containing more of your corpuscula than the enemy's." },
-  G: { impetus: 10, description: "Jump a contiguous line of corpuscula to the first empty locus beyond it." },
+  F: { impetus: 15, description: "Clear a column containing more of your corpuscula than the enemy's." },
+  G: { impetus: 15, description: "Jump a contiguous line of corpuscula to the first empty locus beyond it." },
   H: { impetus: 15, description: "Move a corpusculum to an empty locus beside or immediately beyond an enemy." },
   I: { impetus: 10, description: "Extend a line of two consecutive corpuscula by one at either end." },
   L: { impetus: 10, description: "Move one corpusculum forward, then sideways." },
@@ -113,7 +113,7 @@ const LETTER_EFFECTS = {
   Q: { impetus: 30, description: "Move a fully surrounded corpusculum to a locus next to another friendly campus." },
   R: { impetus: 5, description: "Shoot a corpusculum in any of eight directions, removing it and the first corpusculum hit." },
   S: { impetus: 10, description: "Move one corpusculum to the left or right of another from its original campus." },
-  T: { impetus: 20, description: "Move one end of a friendly T's horizontal bar beyond its opposite end; its stem points toward you." },
+  T: { impetus: -10, description: "Grow one corpusculum horizontally on both sides; grow two on both sides when possible." },
   V: { impetus: -10, description: "Sacrifice one corpusculum to fill all empty loci around it, including diagonals." },
   X: { impetus: 25, description: "Sacrifice a friendly campus to remove one enemy corpusculum without disconnecting others." },
 };
@@ -650,6 +650,34 @@ function findDetachedCampuses(grid = state.grid) {
   return detached;
 }
 
+function resolveDetachedCampuses(grid = state.grid, deferRemoval = false) {
+  const removed = [];
+  const swapped = [];
+  const original = grid.map((row) => row.slice());
+  const detached = new Set(findDetachedCampuses(original).map(({ r, c }) => `${r},${c}`));
+  const visited = new Set();
+  for (const key of detached) {
+    if (visited.has(key)) continue;
+    const [r, c] = key.split(",").map(Number);
+    const side = original[r][c];
+    const campus = campusAt(r, c, visited, original);
+    const enemy = side === "N" ? "S" : "N";
+    const adjacentEnemy = campus.some(({ r: cr, c: cc }) =>
+      DIRECTIONS.some(([dr, dc]) => original[cr + dr]?.[cc + dc] === enemy));
+    for (const point of campus) {
+      if (!detached.has(`${point.r},${point.c}`)) continue;
+      if (adjacentEnemy) {
+        grid[point.r][point.c] = enemy;
+        swapped.push({ ...point, from: side, to: enemy });
+      } else {
+        removed.push(point);
+        if (!deferRemoval) grid[point.r][point.c] = null;
+      }
+    }
+  }
+  return { removed, swapped };
+}
+
 function removeDetachedCampuses() {
   if (state.removing.length) {
     for (const side of ["N", "S"]) {
@@ -776,7 +804,11 @@ function finishBoardChange(side) {
   state.moveSelection = null;
   state.growthSelection = [];
   state.sequenceSelection = [];
-  state.removing = findDetachedCampuses();
+  const { removed, swapped } = resolveDetachedCampuses(state.grid, true);
+  for (const point of swapped) {
+    logEvent(`${logSide(point.from)} corpusculum at ${logLocus(point)} was captured by ${logSide(point.to)} because it became unanchored beside an enemy campus.`);
+  }
+  state.removing = removed;
   state.removalKind = state.removing.length ? "detached" : null;
   if (!state.removing.length) {
     endTurn(side);
@@ -804,6 +836,25 @@ function legalActions(side) {
   if (effect === "A") return actions.concat(growthActions(side));
   if (effect === "B") return actions.concat(pruningActions(side));
   if (effect === "D") return actions.concat(doubleMoveActions(side));
+  if (effect === "T") {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (state.grid[r][c] !== side) continue;
+        if (emptyLocus(r, c - 1) && emptyLocus(r, c + 1)) {
+          const additions = [
+            { r, c: c - 1 },
+            { r, c: c + 1 },
+          ];
+          if (emptyLocus(r, c - 2) && emptyLocus(r, c + 2)) {
+            additions.unshift({ r, c: c - 2 });
+            additions.push({ r, c: c + 2 });
+          }
+          actions.push({ type: "grow-t", center: { r, c }, additions });
+        }
+      }
+    }
+    return actions;
+  }
   if (effect === "V") return actions.concat(radiateActions(side));
   if (effect === "R") {
     for (let r = 0; r < SIZE; r++) {
@@ -936,15 +987,6 @@ function legalActions(side) {
               }
             }
           }
-        } else if (effect === "T") {
-          for (const dc of [-1, 1]) {
-            if (state.grid[r][c + dc] === side &&
-                state.grid[r][c + 2 * dc] === side &&
-                state.grid[r + (side === "S" ? 1 : -1)]?.[c + dc] === side &&
-                emptyLocus(r, c + 3 * dc)) {
-              actions.push({ type: "move", from, to: { r, c: c + 3 * dc } });
-            }
-          }
         } else if (effect === "N") {
           for (const dr of [-1, 1]) {
             for (const dc of [-1, 1]) {
@@ -999,6 +1041,9 @@ function executeAction(side, action) {
     (!["move", "sacrifice", "shoot", "radiate"].includes(candidate.type) || sameLocus(candidate.from, action.from)) &&
     (candidate.type !== "grow" || (sameLocus(candidate.first, action.first) &&
       sameLocus(candidate.second, action.second) && sameLocus(candidate.remove, action.remove))) &&
+    (candidate.type !== "grow-t" || (sameLocus(candidate.center, action.center) &&
+      candidate.additions?.length === action.additions?.length &&
+      candidate.additions.every((point, i) => sameLocus(point, action.additions[i])))) &&
     (candidate.type !== "prune" || sequenceFields("B").every((field) => sameLocus(candidate[field], action[field]))) &&
     (candidate.type !== "double-move" || sequenceFields("D").every((field) => sameLocus(candidate[field], action[field]))));
   if (!legal) return false;
@@ -1079,6 +1124,10 @@ function executeAction(side, action) {
     state.grid[legal.remove2.r][legal.remove2.c] = null;
     logEvent(`${logSide(side)} grew a campus at ${logLocus(legal.first)}, then removed corpuscula at ${logLocus(legal.remove1)} and ${logLocus(legal.remove2)}.`);
     finishBoardChange(side);
+  } else if (legal.type === "grow-t") {
+    for (const point of legal.additions) state.grid[point.r][point.c] = side;
+    logEvent(`${logSide(side)} grew ${legal.additions.length} corpuscula automatically beside ${logLocus(legal.center)}.`);
+    finishBoardChange(side);
   } else if (legal.type === "double-move") {
     state.grid[legal.from1.r][legal.from1.c] = null;
     state.grid[legal.to1.r][legal.to1.c] = side;
@@ -1105,14 +1154,17 @@ function positionAfterAction(grid, side, action) {
   if (action.type === "move") {
     result[action.from.r][action.from.c] = null;
     result[action.to.r][action.to.c] = side;
-    for (const { r, c } of findDetachedCampuses(result)) result[r][c] = null;
+    resolveDetachedCampuses(result);
   } else if (action.type === "place" || action.type === "spawn") {
     result[action.to.r][action.to.c] = side;
   } else if (action.type === "grow") {
     result[action.first.r][action.first.c] = side;
     result[action.second.r][action.second.c] = side;
     result[action.remove.r][action.remove.c] = null;
-    for (const { r, c } of findDetachedCampuses(result)) result[r][c] = null;
+    resolveDetachedCampuses(result);
+  } else if (action.type === "grow-t") {
+    for (const point of action.additions) result[point.r][point.c] = side;
+    resolveDetachedCampuses(result);
   } else if (action.type === "capture" || action.type === "shoot" || action.type === "clear-column" || action.type === "sacrifice" || action.type === "prune" || action.type === "double-move" || action.type === "radiate") {
     if (action.type === "capture") {
       result[action.to.r][action.to.c] = null;
@@ -1138,7 +1190,7 @@ function positionAfterAction(grid, side, action) {
       result[action.from2.r][action.from2.c] = null;
       result[action.to2.r][action.to2.c] = side;
     }
-    for (const { r, c } of findDetachedCampuses(result)) result[r][c] = null;
+    resolveDetachedCampuses(result);
   }
   return result;
 }
@@ -1212,7 +1264,7 @@ function effectPrompt() {
   if (state.pendingEffect === "R") return "R: select a corpusculum to shoot, then the first highlighted corpusculum in a direction.";
   if (state.pendingEffect === "M") return "M: select one of your corpuscula, then an empty locus forward.";
   if (state.pendingEffect === "S") return "S: select one of your corpuscula, then an empty locus to the left or right of another in its campus.";
-  if (state.pendingEffect === "T") return "T: select one end of a friendly T's bar, with its stem toward your starting row, then the highlighted locus beyond its opposite end.";
+  if (state.pendingEffect === "T") return "T: select a friendly central corpusculum; growth on both sides is automatic.";
   if (state.pendingEffect === "V") return "V: select a corpusculum to sacrifice and fill the empty loci around it.";
   if (state.pendingEffect === "?") return "Select one of your corpuscula, then an adjacent empty locus.";
   return `${state.pendingEffect}: select a highlighted empty locus.`;
@@ -1311,6 +1363,14 @@ function selectLocus(r, c) {
     render();
     return;
   }
+  if (effect === "T") {
+    if (state.grid[r][c] !== side) return;
+    const action = legalActions(side).find((candidate) =>
+      candidate.type === "grow-t" &&
+      candidate.center.r === r && candidate.center.c === c);
+    if (action) executeAction(side, action);
+    return;
+  }
   const selection = state.moveSelection;
   if (!MOVE_EFFECTS.has(effect)) {
     executeAction(side, { type: "place", to: { r, c } });
@@ -1323,11 +1383,10 @@ function selectLocus(r, c) {
       effect === "G" ? "G: select a highlighted locus beyond a line of corpuscula, or choose another corpusculum." :
       effect === "H" ? "H: select a highlighted locus beside or immediately beyond an enemy, or choose another corpusculum." :
       effect === "P" ? "P: select a reachable highlighted border locus, or choose another corpusculum." :
-      effect === "T" ? "T: select the highlighted locus beyond the opposite end of the bar, or choose another corpusculum." :
       effect === "Q" ? "Q: select a highlighted locus beside another campus, or choose another corpusculum." :
       effect === "?" ? "Select an adjacent empty locus, or choose another corpusculum." :
       "S: select a highlighted locus to the left or right of another corpusculum in its campus, or choose another corpusculum.");
-  } else if ((effect === "G" || effect === "H" || effect === "N" || effect === "P" || effect === "Q" || effect === "M" || effect === "S" || effect === "T" || effect === "?") && selection &&
+  } else if ((effect === "G" || effect === "H" || effect === "N" || effect === "P" || effect === "Q" || effect === "M" || effect === "S" || effect === "?") && selection &&
       executeAction(side, { type: "move", from: selection.from, to: { r, c } })) {
     return;
   } else if (effect === "L" && selection && !selection.forward && r === selection.from.r + (side === "S" ? -1 : 1) &&
@@ -1448,6 +1507,7 @@ function render() {
   if (highlightViable && !selection) {
     for (const action of actions) {
       if (action.type === "move" || action.type === "shoot" || action.type === "radiate") viable.add(`${action.from.r},${action.from.c}`);
+      if (action.type === "grow-t") viable.add(`${action.center.r},${action.center.c}`);
       if (action.type === "sacrifice" && !viable.has(`${action.from.r},${action.from.c}`)) {
         for (const point of campusAt(action.from.r, action.from.c)) viable.add(`${point.r},${point.c}`);
       }
@@ -1506,7 +1566,7 @@ function render() {
       if (target) locus.classList.add("target");
       if (clearColumns.has(c)) locus.classList.add("column-target");
       if (humanSide && !state.over && !state.setup && !state.blocked &&
-          (((effect || state.spawnSelection) && (((MOVE_EFFECTS.has(effect) || effect === "X" || effect === "R" || effect === "V") && side === humanSide) || target || provisional)) || spellTarget)) {
+          (((effect || state.spawnSelection) && (((MOVE_EFFECTS.has(effect) || effect === "T" || effect === "X" || effect === "R" || effect === "V") && side === humanSide) || target || provisional)) || spellTarget)) {
         locus.classList.add("interactive");
         locus.tabIndex = 0;
         locus.setAttribute("aria-label", clearColumns.has(c) ? `Clear column ${c + 1}` :
