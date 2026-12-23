@@ -15,6 +15,19 @@ Any outstanding spells are listed as incomplete when the game ends.
 
 Run: open `index.html` in a browser (no build step), or `python3 -m http.server`.
 
+## Deployment
+
+The GitHub Actions workflow deploys the static game to GitHub Pages on pushes to
+`main` and can also be started manually from the Actions tab. Its expected
+address is <https://maurovanetti.github.io/incantamenta/>.
+
+To enable deployment, configure **Settings → Pages → Build and deployment →
+Source** as **GitHub Actions**. The workflow must be present on `main` for
+automatic deployment; use the Actions tab to run it manually once available.
+GitHub Pages availability for private repositories depends on the repository's
+GitHub plan and settings. The repository can remain private if its plan supports
+Pages, but the deployed site and its JavaScript are publicly accessible.
+
 Where to extend: `game.js` — `legalActions` and its helpers (letter effects),
 `activateLetter` (turn activation), and `render` (UI). `executeAction` validates
 actions for both players before updating the game.
