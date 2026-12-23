@@ -11,6 +11,7 @@ const wordOrder = new Intl.Collator("la", { sensitivity: "base" });
 const state = {
   grid: [], // Each locus holds "N", "S", or null; row 0 is North's home.
   aiVsAi: false,
+  hotseat: false,
   turn: null,
   setup: true,
   blocked: false,
@@ -61,6 +62,8 @@ const salusValues = document.querySelectorAll('[data-k="salus"]');
 let aiTimer = null;
 let removalTimer = null;
 let startingAiWord = null;
+let startingHumanWord = null;
+let setupSide = "S";
 let highlightViable = true;
 let initialSalus = 100;
 
@@ -218,12 +221,13 @@ function recordSpell(side, word, damage, status = damage === null ? "aborted" : 
 }
 
 function logSide(side) {
+  if (state.hotseat) return side === "S" ? "South" : "North";
   if (state.aiVsAi) return side === "S" ? "South AI" : "North AI";
   return side === "S" ? "Tu (South)" : "Hostis (North)";
 }
 
 function isAi(side) {
-  return side === "N" || (side === "S" && state.aiVsAi);
+  return !state.hotseat && (side === "N" || (side === "S" && state.aiVsAi));
 }
 
 function logLocus({ r, c }) {
@@ -242,11 +246,12 @@ function chooseAiWord() {
   return available.length ? available[Math.floor(Math.random() * available.length)] : null;
 }
 
-function newGame(aiVsAi = false) {
+function newGame(aiVsAi = false, hotseat = false) {
   clearTimeout(aiTimer);
   clearTimeout(removalTimer);
   if (Array.from(salusValues).includes(document.activeElement)) document.activeElement.blur();
   state.aiVsAi = aiVsAi;
+  state.hotseat = hotseat;
   state.grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
   for (let c = Math.floor(SIZE / 2) - 1; c <= Math.floor(SIZE / 2) + 1; c++) {
     state.grid[0][c] = "N";
@@ -279,6 +284,8 @@ function newGame(aiVsAi = false) {
   document.getElementById("grimoire").replaceChildren();
   document.getElementById("spell-count").textContent = "0 spells";
   startingAiWord = null;
+  startingHumanWord = null;
+  setupSide = "S";
   chooseWord.reset();
   newWord.setCustomValidity("");
   state.impetus = { N: 0, S: 0 };
@@ -305,9 +312,9 @@ function newGame(aiVsAi = false) {
     beginTurn();
     return;
   }
-  startingAiWord = chooseAiWord();
+  if (!state.hotseat) startingAiWord = chooseAiWord();
   render();
-  say("Choose your secret starting word. The AI has chosen its word.");
+  say(state.hotseat ? "South: choose your secret starting word." : "Choose your secret starting word. The AI has chosen its word.");
 }
 
 function startSpell(side, word) {
@@ -351,7 +358,7 @@ function setSalus(side, value) {
   render();
   if (state.over) {
     logEvent(`${logSide(state.winner)} wins.`);
-    say(state.aiVsAi ? `${logSide(state.winner)} wins.` :
+    say(state.aiVsAi || state.hotseat ? `${logSide(state.winner)} wins.` :
       state.winner === "S" ? "Victoria! · You win." : "Victus es. · The AI wins.");
   }
 }
@@ -1212,34 +1219,35 @@ function effectPrompt() {
 }
 
 function selectLocus(r, c) {
-  if (state.over || state.setup || state.blocked || state.removing.length || state.turn !== "S" || isAi("S")) return;
-  if (state.spellPhase.S === "launched") {
-    executeAction("S", { type: "spell-select", to: { r, c } });
+  const side = state.turn;
+  if (state.over || state.setup || state.blocked || state.removing.length || !side || isAi(side)) return;
+  if (state.spellPhase[side] === "launched") {
+    executeAction(side, { type: "spell-select", to: { r, c } });
     return;
   }
   if (!state.pendingEffect) return;
   if (state.spawnSelection) {
-    executeAction("S", { type: "spawn", to: { r, c } });
+    executeAction(side, { type: "spawn", to: { r, c } });
     return;
   }
   const effect = state.pendingEffect;
   if (effect === "V") {
-    executeAction("S", { type: "radiate", from: { r, c } });
+    executeAction(side, { type: "radiate", from: { r, c } });
     return;
   }
   if (effect === "F") {
-    executeAction("S", { type: "clear-column", column: c });
+    executeAction(side, { type: "clear-column", column: c });
     return;
   }
   if (effect === "C") {
-    executeAction("S", { type: "capture", to: { r, c } });
+    executeAction(side, { type: "capture", to: { r, c } });
     return;
   }
   if (effect === "R") {
-    const actions = legalActions("S").filter((action) => action.type === "shoot");
+    const actions = legalActions(side).filter((action) => action.type === "shoot");
     const selection = state.moveSelection;
-    if (selection && executeAction("S", { type: "shoot", from: selection.from, to: { r, c } })) return;
-    if (state.grid[r][c] === "S" && actions.some((action) => action.from.r === r && action.from.c === c)) {
+    if (selection && executeAction(side, { type: "shoot", from: selection.from, to: { r, c } })) return;
+    if (state.grid[r][c] === side && actions.some((action) => action.from.r === r && action.from.c === c)) {
       state.moveSelection = { from: { r, c } };
       say("R: select a highlighted corpusculum to hit, or redo.");
       render();
@@ -1247,27 +1255,27 @@ function selectLocus(r, c) {
     return;
   }
   if (effect === "X") {
-    if (state.grid[r][c] === "S") {
+    if (state.grid[r][c] === side) {
       const campus = campusAt(r, c);
-      const action = legalActions("S").find((candidate) => candidate.type === "sacrifice" &&
+      const action = legalActions(side).find((candidate) => candidate.type === "sacrifice" &&
         campus.some((point) => point.r === candidate.from.r && point.c === candidate.from.c));
       if (!action) return;
       state.moveSelection = { from: action.from };
       say("X: select a highlighted enemy corpusculum, or redo.");
       render();
     } else if (state.moveSelection) {
-      executeAction("S", { type: "sacrifice", from: state.moveSelection.from, to: { r, c } });
+      executeAction(side, { type: "sacrifice", from: state.moveSelection.from, to: { r, c } });
     }
     return;
   }
   if (sequenceFields(effect).length) {
     const selection = state.sequenceSelection;
     const fields = sequenceFields(effect);
-    const action = matchingSequenceActions(legalActions("S"), effect, selection)
+    const action = matchingSequenceActions(legalActions(side), effect, selection)
       .find((candidate) => candidate[fields[selection.length]].r === r && candidate[fields[selection.length]].c === c);
     if (!action) return;
     if (selection.length === fields.length - 1) {
-      executeAction("S", action);
+      executeAction(side, action);
       return;
     }
     selection.push({ r, c });
@@ -1285,14 +1293,14 @@ function selectLocus(r, c) {
       state.growthSelection = selection.slice(0, index);
     } else {
       const step = ["first", "second", "remove"][selection.length];
-      const action = legalActions("S").find((candidate) =>
+      const action = legalActions(side).find((candidate) =>
         candidate.type === "grow" &&
         selection.every((point, i) => point.r === candidate[["first", "second"][i]].r &&
           point.c === candidate[["first", "second"][i]].c) &&
         candidate[step].r === r && candidate[step].c === c);
       if (!action) return;
       if (step === "remove") {
-        executeAction("S", action);
+        executeAction(side, action);
         return;
       }
       selection.push({ r, c });
@@ -1305,10 +1313,10 @@ function selectLocus(r, c) {
   }
   const selection = state.moveSelection;
   if (!MOVE_EFFECTS.has(effect)) {
-    executeAction("S", { type: "place", to: { r, c } });
+    executeAction(side, { type: "place", to: { r, c } });
     return;
   }
-  if (state.grid[r][c] === "S") {
+  if (state.grid[r][c] === side) {
     state.moveSelection = { from: { r, c }, forward: false };
     say(effect === "L" || effect === "M" ? `${effect}: select the empty locus immediately forward, or choose another corpusculum.` :
       effect === "N" ? "N: select a highlighted diagonal destination, or choose another corpusculum." :
@@ -1320,15 +1328,15 @@ function selectLocus(r, c) {
       effect === "?" ? "Select an adjacent empty locus, or choose another corpusculum." :
       "S: select a highlighted locus to the left or right of another corpusculum in its campus, or choose another corpusculum.");
   } else if ((effect === "G" || effect === "H" || effect === "N" || effect === "P" || effect === "Q" || effect === "M" || effect === "S" || effect === "T" || effect === "?") && selection &&
-      executeAction("S", { type: "move", from: selection.from, to: { r, c } })) {
+      executeAction(side, { type: "move", from: selection.from, to: { r, c } })) {
     return;
-  } else if (effect === "L" && selection && !selection.forward && r === selection.from.r - 1 &&
+  } else if (effect === "L" && selection && !selection.forward && r === selection.from.r + (side === "S" ? -1 : 1) &&
       c === selection.from.c && emptyLocus(r, c)) {
     selection.forward = true;
     say("L: select an empty locus to the left or right, or choose another corpusculum.");
-  } else if (effect === "L" && selection && selection.forward && r === selection.from.r - 1 &&
+  } else if (effect === "L" && selection && selection.forward && r === selection.from.r + (side === "S" ? -1 : 1) &&
       Math.abs(c - selection.from.c) === 1 && emptyLocus(r, c)) {
-    executeAction("S", { type: "move", from: selection.from, to: { r, c } });
+    executeAction(side, { type: "move", from: selection.from, to: { r, c } });
     return;
   } else {
     say(`${effect}: choose an available locus or another corpusculum.`);
@@ -1363,13 +1371,13 @@ function beginTurn() {
       }
     };
     aiTimer = setTimeout(act, 600);
-  } else if (state.spellPhase.S === "launched") {
-    say(modifiedImpetus("S") > 0 ? "Select a corpusculum on your first row to trace a spell path." :
+  } else if (state.spellPhase[state.turn] === "launched") {
+    say(modifiedImpetus(state.turn) > 0 ? "Select a corpusculum on your first row to trace a spell path." :
       "The spell has no effect. Abort it to end your turn.");
   } else if (state.pendingEffect) {
     say(effectPrompt());
   } else {
-    if (state.spellPhase.S === "choosing") {
+    if (state.spellPhase[state.turn] === "choosing") {
       say("Choose a Latin word for your next incantamentum.");
       newWord.focus();
     } else {
@@ -1400,15 +1408,16 @@ function say(msg) {
 function render() {
   document.getElementById("turn-count").textContent =
     `${state.turnsPlayed} ${state.turnsPlayed === 1 ? "turn" : "turns"} played`;
-  turnIndicator.textContent = state.over ? (state.aiVsAi ? `Game over · ${logSide(state.winner)} wins` : state.winner === "S" ? "Game over · You win" : "Game over · AI wins") : state.setup ? "Choose starting words" :
+  turnIndicator.textContent = state.over ? (state.aiVsAi || state.hotseat ? `Game over · ${logSide(state.winner)} wins` : state.winner === "S" ? "Game over · You win" : "Game over · AI wins") : state.setup ? "Choose starting words" :
     state.blocked ? "AI has no unused words" :
-    state.aiVsAi ? `${logSide(state.turn)}'s turn` : state.turn === "S" ? "Your turn" : "AI's turn";
+    state.aiVsAi || state.hotseat ? `${logSide(state.turn)}'s turn` : state.turn === "S" ? "Your turn" : "AI's turn";
   turnIndicator.className = `turn-indicator ${state.over || state.setup || state.blocked ? "over" : state.turn === "N" ? "north" : "south"}`;
   boardEl.replaceChildren();
-  const effect = !state.aiVsAi && state.turn === "S" && !state.over && !state.setup && !state.blocked && !state.removing.length && !state.spawnSelection
+  const humanSide = state.turn && !isAi(state.turn) ? state.turn : null;
+  const effect = humanSide && !state.over && !state.setup && !state.blocked && !state.removing.length && !state.spawnSelection
     ? state.pendingEffect : null;
   const selection = state.moveSelection;
-  const actions = state.aiVsAi ? [] : legalActions("S");
+  const actions = humanSide ? legalActions(humanSide) : [];
   const growthSelection = state.growthSelection;
   const growthStep = ["first", "second", "remove"][growthSelection.length];
   const growthTargets = new Set(actions.filter((action) => action.type === "grow" &&
@@ -1422,17 +1431,17 @@ function render() {
   const preview = state.grid.map((row) => row.slice());
   if (effect === "B" && sequenceSelection.length) {
     const [first, remove1] = sequenceSelection;
-    preview[first.r][first.c] = "S";
+    preview[first.r][first.c] = humanSide;
     if (remove1) preview[remove1.r][remove1.c] = null;
   } else if (effect === "D" && sequenceSelection.length >= 2) {
     const [from, to] = sequenceSelection;
     preview[from.r][from.c] = null;
-    preview[to.r][to.c] = "S";
+    preview[to.r][to.c] = humanSide;
   }
   const spellSelections = new Set(actions.filter((action) => action.type === "spell-select")
     .map((action) => `${action.to.r},${action.to.c}`));
   const clearColumns = new Set(actions.filter((action) => action.type === "clear-column").map((action) => action.column));
-  const tracingSpell = !state.aiVsAi && state.turn === "S" && state.spellPhase.S === "launched" && !state.removing.length;
+  const tracingSpell = humanSide && state.spellPhase[humanSide] === "launched" && !state.removing.length;
   const viable = new Set();
   const selectedCampus = effect === "X" && selection ?
     new Set(campusAt(selection.from.r, selection.from.c).map((point) => `${point.r},${point.c}`)) : new Set();
@@ -1467,7 +1476,7 @@ function render() {
       locus.setAttribute("role", "gridcell");
       const side = preview[r][c];
       const provisional = (effect === "A" && growthSelection.some((point) => point.r === r && point.c === c)) ||
-        (side === "S" && state.grid[r][c] === null);
+        (side === humanSide && humanSide && state.grid[r][c] === null);
       const growthTarget = effect === "A" && growthTargets.has(`${r},${c}`);
       const sequenceTarget = sequenceTargets.has(`${r},${c}`);
       if (state.grid[r][c] && !side) locus.classList.add("provisional-vacancy");
@@ -1488,7 +1497,7 @@ function render() {
         sequenceSelection[sequenceSelection.length - 1] : null;
       const selected = (selection && r === selection.from.r && c === selection.from.c) ||
         (sequenceSource && r === sequenceSource.r && c === sequenceSource.c) || selectedCampus.has(`${r},${c}`);
-      const forward = effect === "L" && selection && r === selection.from.r - 1 && c === selection.from.c;
+      const forward = effect === "L" && selection && r === selection.from.r + (humanSide === "S" ? -1 : 1) && c === selection.from.c;
       const target = effect === "L" ? selection &&
         (selection.forward ? targets.has(`${r},${c}`) : forward && emptyLocus(r, c)) :
         targets.has(`${r},${c}`) || growthTarget || sequenceTarget || clearColumns.has(c);
@@ -1496,12 +1505,12 @@ function render() {
       if (effect === "L" && selection && selection.forward && forward) locus.classList.add("forward");
       if (target) locus.classList.add("target");
       if (clearColumns.has(c)) locus.classList.add("column-target");
-      if (!state.aiVsAi && !state.over && !state.setup && !state.blocked && state.turn === "S" &&
-          (((effect || state.spawnSelection) && (((MOVE_EFFECTS.has(effect) || effect === "X" || effect === "R" || effect === "V") && side === "S") || target || provisional)) || spellTarget)) {
+      if (humanSide && !state.over && !state.setup && !state.blocked &&
+          (((effect || state.spawnSelection) && (((MOVE_EFFECTS.has(effect) || effect === "X" || effect === "R" || effect === "V") && side === humanSide) || target || provisional)) || spellTarget)) {
         locus.classList.add("interactive");
         locus.tabIndex = 0;
         locus.setAttribute("aria-label", clearColumns.has(c) ? `Clear column ${c + 1}` :
-          `Row ${r + 1}, column ${c + 1}: ${provisional ? "provisional corpusculum" : side === "S" ? "your corpusculum" : side === "N" ? "enemy corpusculum" : "available locus"}`);
+          `Row ${r + 1}, column ${c + 1}: ${provisional ? "provisional corpusculum" : side === humanSide ? "your corpusculum" : side ? "enemy corpusculum" : "available locus"}`);
         locus.addEventListener("click", () => selectLocus(r, c));
         locus.addEventListener("keydown", (event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -1516,7 +1525,7 @@ function render() {
       }
       if (side || provisional) {
         const corpusculum = document.createElement("span");
-        corpusculum.className = "corpusculum " + (side || "S") + (provisional ? " provisional" : "");
+        corpusculum.className = "corpusculum " + (side || humanSide) + (provisional ? " provisional" : "");
         if (side && !provisional && r === foremostRows[side]) corpusculum.classList.add("foremost");
         corpusculum.textContent = CORPUSCULUM_GLYPH;
         locus.append(corpusculum);
@@ -1525,7 +1534,8 @@ function render() {
     }
   }
   for (const side of ["N", "S"]) {
-    const draft = side === "S" && (state.setup || state.spellPhase.S === "choosing")
+    const draftSide = state.setup ? (state.hotseat ? setupSide : "S") : humanSide;
+    const draft = side === draftSide && (state.setup || state.spellPhase[side] === "choosing")
       ? normalizeLetterSet(newWord.value.trim())
       : "";
     const launched = state.turn === side && state.spellPhase[side] === "launched";
@@ -1535,7 +1545,7 @@ function render() {
     const progress = launched ? "all letters pronounced; spell ready to launch" : current < 0 ? "not yet started" :
       `current letter ${letters[current]}, position ${current + 1} of ${letters.length}`;
     const tiles = document.getElementById(side === "N" ? "incantamentum-north" : "incantamentum-south");
-    if (word) tiles.dataset.lastWord = word;
+    if (word && !(state.hotseat && state.setup)) tiles.dataset.lastWord = word;
     const placeholders = !word ? lettersFor(tiles.dataset.lastWord || "") : [];
     const sideName = side === "N" ? "North" : "South";
     const phaseMessage = state.setup ? "Starting words are secret until both are chosen." :
@@ -1568,8 +1578,8 @@ function render() {
     const el = document.getElementById(side === "N" ? "stats-north" : "stats-south");
     el.querySelector('[data-k="spell-number"]').textContent = romanNumeral(state.spellNumber[side]);
     const name = el.querySelector(".stat-name");
-    name.firstChild.textContent = state.aiVsAi ? (side === "N" ? "North " : "South ") : (side === "N" ? "Hostis " : "Tu ");
-    name.querySelector("small").textContent = state.aiVsAi || side === "N" ? "AI" : "You";
+    name.firstChild.textContent = state.aiVsAi || state.hotseat ? (side === "N" ? "North " : "South ") : (side === "N" ? "Hostis " : "Tu ");
+    name.querySelector("small").textContent = state.hotseat ? "Player" : state.aiVsAi || side === "N" ? "AI" : "You";
     el.querySelector('[data-k="impetus"]').textContent = state.impetus[side];
     const modifier = el.querySelector(".impetus-modifier");
     const opposingDefensa = defensa(side === "N" ? "S" : "N");
@@ -1594,9 +1604,11 @@ function render() {
     el.classList.toggle("active", !state.over && state.turn === side);
   }
   const choosing = !state.aiVsAi && !state.over && !state.blocked &&
-    (state.setup || (state.turn === "S" && state.spellPhase.S === "choosing"));
+    (state.setup || (humanSide && state.spellPhase[humanSide] === "choosing"));
   chooseWord.hidden = !choosing;
-  chooseWord.querySelector("label").textContent = state.setup ? "Choose your secret starting word" : "Choose a Latin word";
+  chooseWord.querySelector("label").textContent = state.hotseat ?
+    `${state.setup ? (setupSide === "S" ? "South" : "North") : logSide(humanSide)}: ${state.setup ? "choose your secret starting word" : "choose a Latin word"}` :
+    state.setup ? "Choose your secret starting word" : "Choose a Latin word";
   chooseWord.querySelector("button").textContent = state.setup ? "Choose word" : "Pronounce";
   const canSpawn = actions.some((action) => action.type === "spawn");
   const canPass = actions.some((action) => action.type === "pass");
@@ -1611,8 +1623,8 @@ function render() {
   passBtn.hidden = Boolean(spellTurn);
   effectControls.hidden = state.aiVsAi || Boolean(spellTurn);
   redoBtn.disabled = state.spawnSelection || passBtn.disabled || !(state.moveSelection || state.growthSelection.length || state.sequenceSelection.length);
-  const humanSpell = !state.aiVsAi && spellTurn && state.turn === "S" && !state.removing.length;
-  const hasEffect = humanSpell && modifiedImpetus("S") > 0;
+  const humanSpell = humanSide && spellTurn && !state.removing.length;
+  const hasEffect = humanSpell && modifiedImpetus(humanSide) > 0;
   spellControls.hidden = !hasEffect;
   abortSpellBtn.hidden = !humanSpell || hasEffect;
   redoSpellBtn.disabled = !actions.some((action) => action.type === "cancel-spell");
@@ -1669,6 +1681,10 @@ document.getElementById("btn-ai-match").addEventListener("click", () => {
   newGame(true);
   gameMenu.open = false;
 });
+document.getElementById("btn-hotseat").addEventListener("click", () => {
+  newGame(false, true);
+  gameMenu.open = false;
+});
 document.addEventListener("click", (event) => {
   if (!gameMenu.contains(event.target)) gameMenu.open = false;
 });
@@ -1679,7 +1695,9 @@ gameMenu.addEventListener("keydown", (event) => {
   }
 });
 passBtn.addEventListener("click", () => {
-  const actions = legalActions("S");
+  const side = state.turn;
+  if (!side || isAi(side)) return;
+  const actions = legalActions(side);
   if (actions.some((action) => action.type === "spawn")) {
     state.spawnSelection = true;
     state.moveSelection = null;
@@ -1690,7 +1708,7 @@ passBtn.addEventListener("click", () => {
       "Select an empty locus on your starting row to spawn; the current letter's Impetus bonus is forfeited.");
     render();
   } else {
-    executeAction("S", { type: "pass" });
+    executeAction(side, { type: "pass" });
   }
 });
 redoBtn.addEventListener("click", () => {
@@ -1698,13 +1716,13 @@ redoBtn.addEventListener("click", () => {
   state.moveSelection = null;
   state.growthSelection = [];
   state.sequenceSelection = [];
-  logEvent(`${logSide("S")} restarted the ${state.pendingEffect} effect.`);
+  logEvent(`${logSide(state.turn)} restarted the ${state.pendingEffect} effect.`);
   say(effectPrompt());
   render();
 });
-redoSpellBtn.addEventListener("click", () => executeAction("S", { type: "cancel-spell" }));
-launchSpellBtn.addEventListener("click", () => executeAction("S", { type: "launch-spell" }));
-abortSpellBtn.addEventListener("click", () => executeAction("S", { type: "abort-spell" }));
+redoSpellBtn.addEventListener("click", () => { if (state.turn && !isAi(state.turn)) executeAction(state.turn, { type: "cancel-spell" }); });
+launchSpellBtn.addEventListener("click", () => { if (state.turn && !isAi(state.turn)) executeAction(state.turn, { type: "launch-spell" }); });
+abortSpellBtn.addEventListener("click", () => { if (state.turn && !isAi(state.turn)) executeAction(state.turn, { type: "abort-spell" }); });
 newWord.addEventListener("input", () => {
   newWord.value = newWord.value.normalize("NFC").toUpperCase();
   newWord.setCustomValidity("");
@@ -1712,14 +1730,34 @@ newWord.addEventListener("input", () => {
 });
 chooseWord.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (state.aiVsAi || state.over || state.blocked || (!state.setup && (state.turn !== "S" || state.spellPhase.S !== "choosing"))) return;
+  if (state.aiVsAi || state.over || state.blocked || (!state.setup && (!state.turn || isAi(state.turn) || state.spellPhase[state.turn] !== "choosing"))) return;
   const word = newWord.value.trim().normalize("NFC").toUpperCase();
   if (!/^\p{Script=Latin}[\p{Script=Latin}\p{M}]*$/u.test(word)) {
     newWord.setCustomValidity("Enter one word using Latin letters.");
     newWord.reportValidity();
     return;
   }
-  if (state.setup && wordOrder.compare(normalizeLetterSet(word), normalizeLetterSet(startingAiWord)) === 0) {
+  if (state.setup && state.hotseat && setupSide === "S") {
+    startingHumanWord = word;
+    setupSide = "N";
+    chooseWord.reset();
+    render();
+    say("Pass the device to North to choose a secret starting word.");
+    newWord.focus();
+    return;
+  }
+  const otherStartingWord = state.hotseat ? startingHumanWord : startingAiWord;
+  if (state.setup && wordOrder.compare(normalizeLetterSet(word), normalizeLetterSet(otherStartingWord)) === 0) {
+    if (state.hotseat) {
+      startingHumanWord = null;
+      setupSide = "S";
+      chooseWord.reset();
+      render();
+      newWord.setCustomValidity("Both players chose the same word. Both must choose again.");
+      newWord.reportValidity();
+      say("Both players chose the same word. Both must choose again.");
+      return;
+    }
     startingAiWord = chooseAiWord();
     newWord.setCustomValidity("Both players chose the same word. Choose another starting word.");
     newWord.reportValidity();
@@ -1732,18 +1770,21 @@ chooseWord.addEventListener("submit", (event) => {
     return;
   }
   if (state.setup) {
-    state.incantamenta = { N: startingAiWord, S: word };
-    state.usedWords.push(startingAiWord, word);
+    const northWord = state.hotseat ? word : startingAiWord;
+    const southWord = state.hotseat ? startingHumanWord : word;
+    state.incantamenta = { N: northWord, S: southWord };
+    state.usedWords.push(northWord, southWord);
     state.spellPhase = { N: "pronouncing", S: "pronouncing" };
-    state.turn = wordOrder.compare(word, startingAiWord) < 0 ? "S" : "N";
+    state.turn = wordOrder.compare(southWord, northWord) < 0 ? "S" : "N";
     state.setup = false;
     startingAiWord = null;
+    startingHumanWord = null;
     chooseWord.reset();
     beginTurn();
     return;
   }
-  startSpell("S", word);
-  activateLetter("S");
+  startSpell(state.turn, word);
+  activateLetter(state.turn);
   chooseWord.reset();
   render();
   say(state.pendingEffect ? effectPrompt() : "Tua vice est. · Your turn.");
