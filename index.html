@@ -13,6 +13,7 @@
       <summary aria-label="Game menu"><span aria-hidden="true">☰</span></summary>
       <div class="game-menu-items">
         <button id="btn-new">Novus ludus <small>new game</small></button>
+        <button id="btn-ai-match" type="button">Certamen automatum <small>AI vs AI</small></button>
         <button id="btn-highlight" type="button" aria-pressed="true"><span class="menu-check" aria-hidden="true">✓</span> Highlight viable corpuscula</button>
       </div>
     </details>
@@ -45,6 +46,8 @@
           <div class="board-divider"><span></span></div>
         </div>
         <div id="pass-notice" class="pass-notice" role="status" hidden>You have to pass this time.</div>
+        <div id="spell-notice-north" class="pass-notice spell-notice north" role="status" hidden>Spell ready to launch.</div>
+        <div id="spell-notice-south" class="pass-notice spell-notice south" role="status" hidden>Spell ready to launch.</div>
       </div>
 
       <div class="stats" id="stats-south" data-side="S">

@@ -32,7 +32,7 @@ const rulebook = [
     heading: "Choosing words",
     entries: [
       "A word may be used only once per game, by either player.",
-      "For now, the AI chooses from a fixed set of 200 Latin words, while the human can choose any Latin word.",
+      "For now, each AI chooses from a fixed set of 400 Latin words, while the human can choose any Latin word. The game menu can start an AI-vs-AI match.",
       "The prototype does not check Latin spelling. For comparison, it ignores case and accents.",
     ],
   },
@@ -84,7 +84,7 @@ const rulebook = [
       "A player whose Salus reaches 0 loses immediately; the other player wins.",
       "Spells are Latin words. Impetus starts at 0 for each spell and changes for every letter deployed.",
       "Each pronounced letter modifies Impetus according to its effect's strength: stronger effects generally add less or impose a penalty. The current values are provisional.",
-      ...[-10, 0, 5, 10, 20, 30].filter(value => LETTER_REFERENCE.some(letter => letterImpetus(letter) === value))
+      ...[...new Set(LETTER_REFERENCE.map(letterImpetus))].sort((a, b) => a - b)
         .map(value => `${signedImpetus(value)} Impetus: ${LETTER_REFERENCE.filter(letter => letterImpetus(letter) === value).join(", ")}.`),
       "Other unsupported letters use a temporary effect worth +5 Impetus.",
       `A player's Defensa is a positive value subtracted from the opponent's Impetus, based on the opponent's most advanced corpusculum. On the defender's starting row Defensa is 0; on the second, third or fourth row it is ${DIVIDER_VALUE_STEP}, ${2 * DIVIDER_VALUE_STEP} or ${3 * DIVIDER_VALUE_STEP}, respectively. Otherwise Defensa is ∞, including when the opponent has no corpuscula.`,

@@ -5,6 +5,8 @@
   --oxblood: #7a1f1a;
   --verdigris: #2f5d55;
   --gilt: #a67c1f;
+  --highlight-gold: #e2a41a;
+  --highlight-edge: #573500;
 }
 
 * { box-sizing: border-box; }
@@ -108,7 +110,13 @@ body {
   flex-wrap: wrap;
   gap: 0.3rem;
   max-width: 100%;
+  min-height: 2.4rem;
   margin: 0.25rem auto 0;
+}
+.letter-placeholder {
+  width: 2.4rem;
+  height: 2.4rem;
+  visibility: hidden;
 }
 .letter-tile {
   position: relative;
@@ -252,6 +260,7 @@ body {
   text-align: center;
   pointer-events: none;
 }
+.spell-notice.north { top: 0; }
 
 .locus {
   display: grid;
@@ -312,11 +321,15 @@ body {
 .corpusculum { position: relative; text-shadow: 0 1px 0 #fff6; }
 .corpusculum.provisional { opacity: 0.55; }
 .corpusculum.foremost, .board-divider span.foremost, .board-end-label.foremost {
-  animation: forefront-pulse 1.8s ease-in-out infinite;
+  scale: 1.15;
 }
-@keyframes forefront-pulse {
-  0%, 100% { scale: 1; }
-  50% { scale: 1.15; }
+.corpusculum.foremost {
+  -webkit-text-stroke: 4px var(--highlight-gold);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0 2px var(--highlight-edge));
+}
+.board-divider span.foremost, .board-end-label.foremost {
+  box-shadow: 0 0 0 3px var(--highlight-gold), 0 0 0 4px var(--highlight-edge);
 }
 .locus.vanishing .corpusculum { animation: vanish 400ms ease-in forwards; }
 .locus.spell-burst .corpusculum { animation: spell-burst 900ms ease-out forwards; }
@@ -349,7 +362,6 @@ body {
   .locus.spell-burst .corpusculum { animation: none; opacity: 0; }
   .locus.spell-origin::after { animation: none; opacity: 0; }
   .locus.viable::before, .locus.target::before { animation: none; }
-  .corpusculum.foremost, .board-divider span.foremost, .board-end-label.foremost { animation: none; }
 }
 
 .controls {
@@ -402,10 +414,11 @@ body {
   gap: 0.45rem;
 }
 .letter-bonus {
-  font-size: 0.8rem;
+  font-size: 1rem;
   font-weight: bold;
   text-align: right;
 }
+.letter-bonus.negative, .letter-value.negative { color: var(--oxblood); }
 .letter-reference-row .letter-tile {
   width: 1.8rem;
   height: 1.8rem;

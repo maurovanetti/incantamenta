@@ -121,7 +121,11 @@ window.addEventListener("load", async () => {
     run("startSpell('S', 'Ð'); activateLetter('S'); render()");
     check("a new spell resets Impetus before adding its first letter", run("state.impetus.S === 5 && state.pendingEffect === '?'"));
     check("all reference letters are defined; unsupported Latin letters use the temporary effect", run("LETTER_REFERENCE.every(hasDefinedEffect) && !hasDefinedEffect('Ð') && letterImpetus('Ð') === 5 && letterDescription('Ð') === DEFAULT_LETTER_DESCRIPTION && letterImpetus('Á') === 5 && letterImpetus('K') === 5"));
-    check("every letter receives its assigned provisional Impetus modifier", run("(() => { const groups = {'-10':'V', 5:'ACDFHR', 10:'EGILNS', 20:'MOPQT', 30:'BX'}; return Object.entries(groups).every(([bonus, letters]) => [...letters].every(letter => letterImpetus(letter) === Number(bonus))) && Object.values(groups).join('').length === LETTER_REFERENCE.length; })()"));
+    check("every letter receives its assigned provisional Impetus modifier", run("(() => { const groups = {'-10':'V', 5:'ACDR', 10:'EFGILS', 15:'HM', 20:'OPT', 25:'NX', 30:'BQ'}; return Object.entries(groups).every(([bonus, letters]) => [...letters].every(letter => letterImpetus(letter) === Number(bonus))) && Object.values(groups).join('').length === LETTER_REFERENCE.length; })()"));
+    for (const [letter, bonus] of [["F", 10], ["H", 15], ["M", 15], ["N", 25], ["Q", 30], ["X", 25]]) {
+      setup("S", letter, [[6, 3, "S"], [0, 0, "N"]]);
+      check(`${letter} adds and displays +${bonus} Impetus`, run(`state.impetus.S === ${bonus} && document.querySelector('#incantamentum-south .letter-value').textContent === '+${bonus}' && document.querySelector('#btn-pass').title.includes('Forfeit ${bonus} Impetus')`));
+    }
     check("alternate and accented letters use the same bonuses as their base effects", run("letterImpetus('K') === letterImpetus('C') && letterImpetus('J') === letterImpetus('I') && letterImpetus('Y') === letterImpetus('I') && letterImpetus('Z') === letterImpetus('S') && letterImpetus('U') === letterImpetus('V') && letterImpetus('W') === letterImpetus('V') && letterImpetus('á') === letterImpetus('A')"));
 
     setup("S", "A", [[6, 0, "S"], [6, 3, "S"], [0, 0, "N"]]);
@@ -290,7 +294,7 @@ window.addEventListener("load", async () => {
 
     setup("S", "X", [[6, 0, "S"], [6, 1, "S"], [6, 5, "S"], [0, 3, "N"], [1, 3, "N"], [2, 3, "N"], [2, 4, "N"], [0, 5, "N"]]);
     const beforeSacrifice = run("JSON.stringify(state.grid)");
-    check("X is a defined +30 effect with safe enemy targets and whole-campus choices", run("state.pendingEffect === 'X' && state.impetus.S === 30 && letterImpetus('X') === 30 && legalActions('S').filter(a => a.type === 'sacrifice').length === 4 && legalActions('S').some(a => a.type === 'sacrifice' && a.to.r === 2 && a.to.c === 4) && !legalActions('S').some(a => a.type === 'sacrifice' && a.to.r === 1 && a.to.c === 3)"));
+    check("X is a defined +25 effect with safe enemy targets and whole-campus choices", run("state.pendingEffect === 'X' && state.impetus.S === 25 && letterImpetus('X') === 25 && legalActions('S').filter(a => a.type === 'sacrifice').length === 4 && legalActions('S').some(a => a.type === 'sacrifice' && a.to.r === 2 && a.to.c === 4) && !legalActions('S').some(a => a.type === 'sacrifice' && a.to.r === 1 && a.to.c === 3)"));
     check("X rejects a target that would disconnect enemy pieces", run("!executeAction('S', {type:'sacrifice', from:{r:6,c:0}, to:{r:1,c:3}}) && !executeAction('S', {type:'sacrifice', from:{r:6,c:0}, to:{r:6,c:5}})") && run("JSON.stringify(state.grid)") === beforeSacrifice);
     click(6, 1);
     check("X selects the entire campus and highlights only safe enemy targets", run("document.querySelectorAll('#board .locus')[42].classList.contains('selected') && document.querySelectorAll('#board .locus')[43].classList.contains('selected') && document.querySelectorAll('#board .locus')[18].classList.contains('target') && !document.querySelectorAll('#board .locus')[10].classList.contains('target') && !document.querySelector('#btn-redo').disabled"));
@@ -317,7 +321,7 @@ window.addEventListener("load", async () => {
 
     setup("S", "F", [[6, 0, "S"], [6, 1, "S"], [5, 1, "S"], [6, 2, "S"], [0, 0, "N"], [0, 1, "N"], [0, 2, "N"], [1, 2, "N"]]);
     const beforeColumn = run("JSON.stringify(state.grid)");
-    check("F is a +5 effect and permits only columns with a strict friendly majority", run("state.pendingEffect === 'F' && state.impetus.S === 5 && letterImpetus('F') === 5 && legalActions('S').filter(a => a.type === 'clear-column').map(a => a.column).join(',') === '1'"));
+    check("F is a +10 effect and permits only columns with a strict friendly majority", run("state.pendingEffect === 'F' && state.impetus.S === 10 && letterImpetus('F') === 10 && legalActions('S').filter(a => a.type === 'clear-column').map(a => a.column).join(',') === '1'"));
     check("F rejects ties, enemy majorities, empty columns, invalid actions and wrong turns", run("!executeAction('S', {type:'clear-column', column:0}) && !executeAction('S', {type:'clear-column', column:2}) && !executeAction('S', {type:'clear-column', column:3}) && !executeAction('S', {type:'clear-column', column:7}) && !executeAction('S', {type:'clear-column'}) && !executeAction('N', {type:'clear-column', column:1})") && run("JSON.stringify(state.grid)") === beforeColumn);
     check("F highlights every locus of a legal column, including empty loci", run("document.querySelectorAll('#board .column-target').length === 7 && Array.from(document.querySelectorAll('#board .locus')).every((el, i) => el.classList.contains('column-target') === (i % 7 === 1)) && document.querySelectorAll('#board .locus')[1].getAttribute('aria-label') === 'Clear column 2' && document.querySelector('#btn-redo').disabled"));
     click(3, 0);
@@ -504,7 +508,7 @@ window.addEventListener("load", async () => {
     check("AI executes a legal G jump", run("state.turn === 'S' && state.grid.flat().filter(x => x === 'N').length === 4 && state.log.some(e => e.includes('Hostis (North) moved a corpusculum'))"));
 
     setup("S", "H", [[6, 0, "S"], [3, 3, "N"]]);
-    check("H is a +5 effect with immediate sideways and forward-of-enemy targets", run("state.pendingEffect === 'H' && state.impetus.S === 5 && letterImpetus('H') === 5 && [...hTargets('S')].sort().join(';') === '2,3;3,2;3,4' && !executeAction('S', {type:'move', from:{r:6,c:0}, to:{r:4,c:3}}) && !executeAction('S', {type:'move', from:{r:6,c:0}, to:{r:3,c:3}})"));
+    check("H is a +15 effect with immediate sideways and forward-of-enemy targets", run("state.pendingEffect === 'H' && state.impetus.S === 15 && letterImpetus('H') === 15 && [...hTargets('S')].sort().join(';') === '2,3;3,2;3,4' && !executeAction('S', {type:'move', from:{r:6,c:0}, to:{r:4,c:3}}) && !executeAction('S', {type:'move', from:{r:6,c:0}, to:{r:3,c:3}})"));
     setup("N", "H", [[0, 0, "N"], [3, 3, "S"]]);
     check("H reverses the beyond direction for North", run("[...hTargets('N')].sort().join(';') === '3,2;3,4;4,3' && !executeAction('N', {type:'move', from:{r:0,c:0}, to:{r:2,c:3}})"));
     setup("S", "H", [[6, 0, "S"], [0, 0, "N"]]);
@@ -580,6 +584,8 @@ window.addEventListener("load", async () => {
     setup("S", "O", [[2, 3, "S"], [3, 2, "S"], [4, 3, "S"]]);
     check("O rejects three friendly neighbors", run("!placementTargets('S', 'O').has('3,3')"));
 
+    setup("S", "AVB", [[6, 3, "S"], [0, 0, "N"]]);
+    check("negative Impetus is dark red in the explainer and in every spell-tile phase", run("(() => { const reference = Array.from(document.querySelectorAll('.letter-reference-row')).find(row => row.querySelector('.letter-tile').firstChild.textContent === 'V').querySelector('.letter-bonus'); const red = getComputedStyle(document.documentElement).getPropertyValue('--oxblood').trim(); const probe = document.createElement('span'); probe.style.color = red; document.body.append(probe); const expected = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(reference).color === expected && [0, 1, 2].every(index => { state.pronouncedIndex.S = index; render(); const values = document.querySelectorAll('#incantamentum-south .letter-value'); return values[1].textContent === '-10' && getComputedStyle(values[1]).color === expected && getComputedStyle(values[0]).color !== expected; }); })()"));
     setup("S", "V", [[6, 3, "S"], [0, 0, "N"]]);
     check("V is worth -10 and displays its signed penalty", run("state.impetus.S === -10 && letterImpetus('V') === -10 && document.querySelector('#incantamentum-south .letter-value').textContent === '-10' && document.querySelector('#incantamentum-south .letter-tile').getAttribute('aria-label').includes('-10 Impetus') && state.log.some(e => e.includes('pronounced V: -10 Impetus'))"));
     check("V selects a friendly source and rejects malformed or enemy actions", run("legalActions('S').some(a => a.type === 'radiate' && a.from.r === 6 && a.from.c === 3) && !executeAction('S', {type:'radiate'}) && !executeAction('S', {type:'radiate', from:{r:0,c:0}}) && !executeAction('N', {type:'radiate', from:{r:0,c:0}})"));
@@ -726,16 +732,43 @@ window.addEventListener("load", async () => {
     game.document.querySelector("#choose-word").requestSubmit();
     check("a newly chosen word activates its first effect", run("state.incantamenta.S === 'O' && state.pendingEffect === 'O' && legalActions('S').some(a => a.type === 'spawn')"));
 
-    run("newGame(); state.setup = false; state.turn = 'S'; state.grid = Array.from({length:7}, () => Array(7).fill(null)); for (const [r,c] of [[6,2],[5,2],[4,2],[3,2],[2,2],[2,1],[4,3],[6,4]]) state.grid[r][c] = 'S'; for (const [r,c] of [[0,1],[1,1],[1,2],[0,3],[1,3],[2,3]]) state.grid[r][c] = 'N'; state.impetus.S = 70; state.spellPhase.S = 'launched'; render()");
+    setup("S", "AMOR", [[6, 3, "S"], [0, 0, "N"]]);
+    run("state.pronouncedIndex.S = lettersFor('AMOR').length - 1; render()");
+    const southTiles = run("JSON.stringify(Array.from(document.querySelectorAll('#incantamentum-south .letter-tile'), tile => [tile.firstChild.textContent, tile.className, tile.querySelector('.letter-value').textContent]))");
+    run("startTurn('S'); activateLetter('S'); render()");
+    check("South keeps its completed word and shows the ready notice at its board edge", run("(() => { const notice = document.querySelector('#spell-notice-south'); const board = document.querySelector('#board').getBoundingClientRect(); const rect = notice.getBoundingClientRect(); return state.launchWord === 'AMOR' && !notice.hidden && document.querySelector('#spell-notice-north').hidden && notice.textContent === 'Spell ready to launch.' && notice.getAttribute('role') === 'status' && document.querySelector('#incantamentum-south').getAttribute('aria-label').includes('all letters pronounced') && document.querySelector('#spell-message-south').textContent === '' && Math.abs((rect.top + rect.bottom) / 2 - board.bottom) < 1 && getComputedStyle(notice).pointerEvents === 'none'; })()") && run("JSON.stringify(Array.from(document.querySelectorAll('#incantamentum-south .letter-tile'), tile => [tile.firstChild.textContent, tile.className, tile.querySelector('.letter-value').textContent]))") === southTiles);
+    run("document.querySelector('.field').style.width = '210px'; render()");
+    const southHeight = run("document.querySelector('#incantamentum-south').getBoundingClientRect().height");
+    check("aborting removes the completed word and its ready notice while preserving South's wrapped space", run("executeAction('S', {type:'abort-spell'}) && document.querySelector('#spell-notice-south').hidden && !document.querySelectorAll('#incantamentum-south .letter-tile').length && document.querySelectorAll('#incantamentum-south .letter-placeholder').length === 4 && Array.from(document.querySelectorAll('#incantamentum-south .letter-placeholder')).every(tile => tile.getAttribute('aria-hidden') === 'true' && getComputedStyle(tile).visibility === 'hidden')") && southHeight === run("document.querySelector('#incantamentum-south').getBoundingClientRect().height"));
+    run("document.querySelector('.field').style.width = '150px'");
+    const southPlaceholderHeight = run("document.querySelector('#incantamentum-south').getBoundingClientRect().height");
+    run("state.incantamenta.S = 'AMOR'; render()");
+    check("the South placeholder reflows like the word after resizing", southPlaceholderHeight === run("document.querySelector('#incantamentum-south').getBoundingClientRect().height"));
+    run("document.querySelector('.field').style.width = ''");
+    setup("N", "VERBUM", [[0, 3, "N"], [6, 0, "S"]]);
+    run("clearTimeout(aiTimer); state.pronouncedIndex.N = lettersFor('VERBUM').length - 1; startTurn('N'); activateLetter('N'); render()");
+    check("North keeps its completed word and shows the ready notice at its board edge", run("(() => { const notice = document.querySelector('#spell-notice-north'); const board = document.querySelector('#board').getBoundingClientRect(); const rect = notice.getBoundingClientRect(); return state.launchWord === 'VERBUM' && !notice.hidden && document.querySelector('#spell-notice-south').hidden && Array.from(document.querySelectorAll('#incantamentum-north .letter-tile'), tile => tile.firstChild.textContent).join('') === 'VERBVM' && document.querySelector('#incantamentum-north .letter-tile:last-child').classList.contains('current') && document.querySelector('#spell-message-north').textContent === '' && Math.abs((rect.top + rect.bottom) / 2 - board.top) < 1 && getComputedStyle(notice).pointerEvents === 'none'; })()"));
+    run("document.querySelector('.field').style.width = '210px'; render()");
+    const northLayout = run("(() => { const field = document.querySelector('.field').getBoundingClientRect(); return [document.querySelector('#incantamentum-north').getBoundingClientRect().height, document.querySelector('#board').getBoundingClientRect().top - field.top]; })()");
+    check("clearing a wrapped North word preserves the board position", run("executeAction('N', {type:'abort-spell'}) && !document.querySelector('#incantamentum-north .letter-tile') && document.querySelectorAll('#incantamentum-north .letter-placeholder').length === 6 && Array.from(document.querySelectorAll('#incantamentum-north .letter-placeholder')).every(tile => tile.getAttribute('aria-hidden') === 'true' && getComputedStyle(tile).visibility === 'hidden')") && JSON.stringify(northLayout) === run("JSON.stringify([document.querySelector('#incantamentum-north').getBoundingClientRect().height, document.querySelector('#board').getBoundingClientRect().top - document.querySelector('.field').getBoundingClientRect().top])"));
+    run("document.querySelector('.field').style.width = '150px'");
+    const placeholderHeight = run("document.querySelector('#incantamentum-north').getBoundingClientRect().height");
+    run("state.incantamenta.N = 'VERBUM'; render()");
+    check("the North placeholder reflows like the word after resizing", placeholderHeight === run("document.querySelector('#incantamentum-north').getBoundingClientRect().height"));
+    run("document.querySelector('.field').style.width = ''");
+    run("newGame()");
+    check("new game clears both launch-ready notices", run("document.querySelector('#spell-notice-south').hidden && document.querySelector('#spell-notice-north').hidden && !document.querySelectorAll('#incantamentum-north .letter-tile').length"));
+
+    run("newGame(); state.setup = false; state.turn = 'S'; state.grid = Array.from({length:7}, () => Array(7).fill(null)); for (const [r,c] of [[6,2],[5,2],[4,2],[3,2],[2,2],[2,1],[4,3],[6,4]]) state.grid[r][c] = 'S'; for (const [r,c] of [[0,1],[1,1],[1,2],[0,3],[1,3],[2,3]]) state.grid[r][c] = 'N'; state.impetus.S = 70; state.spellPhase.S = 'launched'; state.launchWord = 'AMOR'; render()");
     check("positive spell offers redo path controls and rejects passing", run("modifiedImpetus('S') === 50 && !document.querySelector('#spell-controls').hidden && document.querySelector('#effect-controls').hidden && document.querySelector('#btn-pass').hidden && document.querySelector('#btn-abort-spell').hidden && document.querySelector('#btn-redo-spell').disabled && document.querySelector('#btn-redo-spell').textContent.includes('redo') && document.querySelector('#btn-launch-spell').disabled && !executeAction('S', {type:'pass'})"));
     click(6, 4);
     check("a separate campus that cannot reach the overall foremost row cannot start the path", run("state.spellPath.length === 0"));
     click(6, 2);
-    check("path starts on the first row and enables redo", run("state.spellPath.length === 1 && !document.querySelector('#btn-redo-spell').disabled && document.querySelector('#btn-launch-spell').disabled && document.querySelector('#board .spell-selected').dataset.pathIndex === '1'"));
+    check("path starts on the first row and enables redo", run("state.spellPath.length === 1 && !document.querySelector('#btn-redo-spell').disabled && document.querySelector('#btn-launch-spell').disabled && document.querySelector('#board .spell-selected').dataset.pathIndex === '1' && !document.querySelector('#spell-notice-south').hidden && document.querySelectorAll('#incantamentum-south .letter-tile').length === 4"));
     click(4, 2);
     check("path rejects nonadjacent selections", run("state.spellPath.length === 1 && !executeAction('S', {type:'spell-select', to:{r:4,c:2}})"));
     game.document.querySelector("#btn-redo-spell").click();
-    check("redo clears the path without changing Impetus or the board", run("state.spellPath.length === 0 && state.impetus.S === 70 && state.grid[6][2] === 'S' && state.turn === 'S' && document.querySelector('#btn-redo-spell').disabled"));
+    check("redo clears the path without changing Impetus or the board", run("state.spellPath.length === 0 && state.impetus.S === 70 && state.grid[6][2] === 'S' && state.turn === 'S' && document.querySelector('#btn-redo-spell').disabled && !document.querySelector('#spell-notice-south').hidden && document.querySelectorAll('#incantamentum-south .letter-tile').length === 4"));
     for (const r of [6, 5, 4]) click(r, 2);
     click(4, 3);
     check("a branch that cannot reach the foremost row without revisiting is rejected", run("state.spellPath.length === 3 && document.querySelector('#btn-launch-spell').disabled"));
@@ -754,10 +787,11 @@ window.addEventListener("load", async () => {
     check("tracing a path does not explode before launch", run("state.grid[2][1] === 'S' && state.grid[1][2] === 'N' && state.grid[2][3] === 'N' && !state.removing.length"));
     game.document.querySelector("#btn-launch-spell").click();
     check("launch animates the path and all occupied adjacent loci once", run("state.removing.length === 8 && document.querySelectorAll('.spell-burst').length === 8 && document.querySelectorAll('.spell-origin').length === 1 && state.spellOrigin.r === 2 && state.spellOrigin.c === 2 && state.salus.N === 100 && state.impetus.S === 70 && document.querySelector('#spell-controls').hidden"));
+    check("launch hides the ready notice while retaining the word during the explosion", run("document.querySelector('#spell-notice-south').hidden && document.querySelectorAll('#incantamentum-south .letter-tile').length === 4"));
     check("launch log records the calculation, path and explosion", run("state.log.some(entry => entry.includes('launched') && entry.includes('70 - 20 = 50') && entry.includes('Path:') && entry.includes('Explosion:'))"));
     await new Promise(resolve => setTimeout(resolve, 1400));
     check("explosion removes friendly and enemy neighbors, but not diagonals", run("state.grid[2][1] === null && state.grid[1][2] === null && state.grid[2][3] === null && state.grid[1][1] === 'N' && state.grid[1][3] === 'N' && state.spellOrigin === null"));
-    check("launch removes the path and detached campus, deals pre-explosion damage and resets Impetus", run("state.grid[2][2] === null && state.grid[4][3] === null && state.grid[6][4] === 'S' && state.salus.N === 50 && state.impetus.S === 0 && state.turn === 'N' && !state.removing.length"));
+    check("launch removes the path and detached campus, deals pre-explosion damage and resets Impetus", run("state.grid[2][2] === null && state.grid[4][3] === null && state.grid[6][4] === 'S' && state.salus.N === 50 && state.impetus.S === 0 && state.turn === 'N' && !state.removing.length && document.querySelector('#spell-notice-south').hidden && !document.querySelectorAll('#incantamentum-south .letter-tile').length"));
     check("log records both sides' spell removals, detached campi, Impetus and Salus", run("state.log.some(e => e.includes('Spell path and explosion removed Tu')) && state.log.some(e => e.includes('Spell path and explosion removed Hostis')) && state.log.some(e => e.includes('Unanchored campi removed Tu')) && state.log.some(e => e.includes('Tu (South) Impetus reset to 0')) && state.log.some(e => e.includes('Hostis (North) Salus: 100 → 50'))"));
 
     run("newGame(); state.setup = false; state.turn = 'S'; state.grid = Array.from({length:7}, () => Array(7).fill(null)); for (const r of [0,1,2,3,4,5,6]) state.grid[r][0] = 'S'; for (const [r,c] of [[0,1],[0,2],[1,1],[1,2]]) state.grid[r][c] = 'N'; state.impetus.S = 80; state.spellPhase.S = 'launched'; state.spellPath = [6,5,4,3,2,1,0].map(r => ({r,c:0})); render()");
@@ -783,7 +817,7 @@ window.addEventListener("load", async () => {
     setup("S", "M", [[6,2,"S"], [6,3,"S"], [0,0,"N"]]);
     click(6, 2);
     click(5, 2);
-    check("log records turns, pronounced letters and moves", run("state.log.some(e => e.includes(\"Tu (South)'s turn\")) && state.log.some(e => e.includes('pronounced M: +20 Impetus')) && state.log.some(e => e.includes('moved a corpusculum from row 7, column 3 to row 6, column 3'))"));
+    check("log records turns, pronounced letters and moves", run("state.log.some(e => e.includes(\"Tu (South)'s turn\")) && state.log.some(e => e.includes('pronounced M: +15 Impetus')) && state.log.some(e => e.includes('moved a corpusculum from row 7, column 3 to row 6, column 3'))"));
     setup("S", "I", [[6,2,"S"], [6,3,"S"], [0,0,"N"]]);
     click(6, 4);
     check("log records placements", run("state.log.some(e => e.includes('placed a corpusculum at row 7, column 5'))"));

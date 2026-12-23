@@ -10,6 +10,7 @@ const wordOrder = new Intl.Collator("la", { sensitivity: "base" });
 
 const state = {
   grid: [], // Each locus holds "N", "S", or null; row 0 is North's home.
+  aiVsAi: false,
   turn: null,
   setup: true,
   blocked: false,
@@ -38,6 +39,10 @@ const state = {
 
 const boardEl = document.getElementById("board");
 const passNotice = document.getElementById("pass-notice");
+const spellNotices = {
+  N: document.getElementById("spell-notice-north"),
+  S: document.getElementById("spell-notice-south"),
+};
 const statusEl = document.getElementById("status");
 const turnIndicator = document.getElementById("turn-indicator");
 const passBtn = document.getElementById("btn-pass");
@@ -88,21 +93,21 @@ const LETTER_EFFECTS = {
   C: { impetus: 5, description: "Remove an enemy corpusculum beside or behind one of yours." },
   D: { impetus: 5, description: "Move two distinct corpuscula one locus each in any orthogonal direction." },
   E: { impetus: 10, description: "With three in a row or column, add one perpendicular to the line." },
-  F: { impetus: 5, description: "Clear a column containing more of your corpuscula than the enemy's." },
+  F: { impetus: 10, description: "Clear a column containing more of your corpuscula than the enemy's." },
   G: { impetus: 10, description: "Jump a contiguous line of corpuscula to the first empty locus beyond it." },
-  H: { impetus: 5, description: "Move a corpusculum to an empty locus beside or immediately beyond an enemy." },
+  H: { impetus: 15, description: "Move a corpusculum to an empty locus beside or immediately beyond an enemy." },
   I: { impetus: 10, description: "Extend a line of two consecutive corpuscula by one at either end." },
   L: { impetus: 10, description: "Move one corpusculum forward, then sideways." },
-  M: { impetus: 20, description: "Move one corpusculum one locus forward." },
-  N: { impetus: 10, description: "Move one corpusculum at least two loci diagonally along an empty path." },
+  M: { impetus: 15, description: "Move one corpusculum one locus forward." },
+  N: { impetus: 25, description: "Move one corpusculum at least two loci diagonally along an empty path." },
   O: { impetus: 20, description: "Add a corpusculum on an empty locus adjacent to exactly two of your own." },
   P: { impetus: 20, description: "Move a corpusculum along the board border in either direction without passing occupied loci." },
-  Q: { impetus: 20, description: "Move a fully surrounded corpusculum to a locus next to another friendly campus." },
+  Q: { impetus: 30, description: "Move a fully surrounded corpusculum to a locus next to another friendly campus." },
   R: { impetus: 5, description: "Shoot a corpusculum in any of eight directions, removing it and the first corpusculum hit." },
   S: { impetus: 10, description: "Move one corpusculum to the left or right of another from its original campus." },
   T: { impetus: 20, description: "Move one end of a friendly T's horizontal bar beyond its opposite end; its stem points toward you." },
   V: { impetus: -10, description: "Sacrifice one corpusculum to fill all empty loci around it, including diagonals." },
-  X: { impetus: 30, description: "Sacrifice a friendly campus to remove one enemy corpusculum without disconnecting others." },
+  X: { impetus: 25, description: "Sacrifice a friendly campus to remove one enemy corpusculum without disconnecting others." },
 };
 
 function letterBase(letter) {
@@ -143,7 +148,7 @@ function buildLetterReference() {
     const row = document.createElement("div");
     row.className = "letter-reference-row";
     const bonus = document.createElement("span");
-    bonus.className = "letter-bonus";
+    bonus.className = `letter-bonus${impetus < 0 ? " negative" : ""}`;
     bonus.textContent = signedImpetus(impetus);
     bonus.setAttribute("aria-label", `${signedImpetus(impetus)} Impetus`);
     const tile = document.createElement("span");
@@ -177,7 +182,12 @@ function logEvent(message) {
 }
 
 function logSide(side) {
+  if (state.aiVsAi) return side === "S" ? "South AI" : "North AI";
   return side === "S" ? "Tu (South)" : "Hostis (North)";
+}
+
+function isAi(side) {
+  return side === "N" || (side === "S" && state.aiVsAi);
 }
 
 function logLocus({ r, c }) {
@@ -196,9 +206,10 @@ function chooseAiWord() {
   return available.length ? available[Math.floor(Math.random() * available.length)] : null;
 }
 
-function newGame() {
+function newGame(aiVsAi = false) {
   clearTimeout(aiTimer);
   clearTimeout(removalTimer);
+  state.aiVsAi = aiVsAi;
   state.grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
   for (let c = Math.floor(SIZE / 2) - 1; c <= Math.floor(SIZE / 2) + 1; c++) {
     state.grid[0][c] = "N";
@@ -225,7 +236,7 @@ function newGame() {
   state.initialWordsLogged = false;
   state.launchWord = null;
   document.getElementById("game-log").replaceChildren();
-  startingAiWord = chooseAiWord();
+  startingAiWord = null;
   chooseWord.reset();
   newWord.setCustomValidity("");
   state.impetus = { N: 0, S: 0 };
@@ -233,6 +244,26 @@ function newGame() {
   state.over = false;
   state.winner = null;
   logEvent("New game started.");
+  if (state.aiVsAi) {
+    const northWord = chooseAiWord();
+    if (northWord !== null) state.usedWords.push(northWord);
+    const southWord = chooseAiWord();
+    if (northWord === null || southWord === null) {
+      state.setup = false;
+      state.blocked = true;
+      render();
+      say("The AIs need two unused words to start a match.");
+      return;
+    }
+    state.usedWords.push(southWord);
+    state.incantamenta = { N: northWord, S: southWord };
+    state.spellPhase = { N: "pronouncing", S: "pronouncing" };
+    state.turn = wordOrder.compare(southWord, northWord) < 0 ? "S" : "N";
+    state.setup = false;
+    beginTurn();
+    return;
+  }
+  startingAiWord = chooseAiWord();
   render();
   say("Choose your secret starting word. The AI has chosen its word.");
 }
@@ -273,7 +304,8 @@ function setSalus(side, value) {
   render();
   if (state.over) {
     logEvent(`${logSide(state.winner)} wins.`);
-    say(state.winner === "S" ? "Victoria! · You win." : "Victus es. · The AI wins.");
+    say(state.aiVsAi ? `${logSide(state.winner)} wins.` :
+      state.winner === "S" ? "Victoria! · You win." : "Victus es. · The AI wins.");
   }
 }
 
@@ -296,12 +328,12 @@ function normalizeLetterSet(word) {
 function startTurn(side) {
   const word = state.incantamenta[side];
   if (word === null) {
-    if (side === "N") {
+    if (isAi(side)) {
       const word = chooseAiWord();
       if (word === null) {
         state.blocked = true;
-        state.spellPhase.N = "blocked";
-        logEvent("Hostis has no unused words; the game is blocked.");
+        state.spellPhase[side] = "blocked";
+        logEvent(`${logSide(side)} has no unused words; the game is blocked.`);
       } else {
         startSpell(side, word);
       }
@@ -912,7 +944,7 @@ function executeAction(side, action) {
   if (legal.type === "spell-select") {
     state.spellPath.push(legal.to);
     render();
-    if (side === "S") say("Select the next highlighted corpusculum, or launch when the path is complete.");
+    if (!isAi(side)) say("Select the next highlighted corpusculum, or launch when the path is complete.");
   } else if (legal.type === "cancel-spell") {
     state.spellPath = [];
     logEvent(`${logSide(side)} restarted the spell path.`);
@@ -1073,21 +1105,22 @@ function positionQuality(grid, side) {
   return score;
 }
 
-function chooseAiAction(actions) {
-  if (state.spellPhase.N === "launched") {
+function chooseAiAction(actions, side = "N") {
+  const opponent = side === "N" ? "S" : "N";
+  if (state.spellPhase[side] === "launched") {
     const finished = actions.find((action) => action.type === "abort-spell" || action.type === "launch-spell");
     if (finished) return finished;
-    const next = shortestSpellPath("N", state.spellPath)?.[0];
+    const next = shortestSpellPath(side, state.spellPath)?.[0];
     return actions.find((action) => action.type === "spell-select" && action.to.r === next?.r && action.to.c === next?.c) || null;
   }
   let bestScore = -Infinity;
   let best = [];
   for (const action of actions) {
-    const position = positionAfterAction(state.grid, "N", action);
-    const score = positionQuality(position, "N") -
-      (["C", "F", "R", "X"].includes(state.pendingEffect) ? positionQuality(position, "S") : 0) -
+    const position = positionAfterAction(state.grid, side, action);
+    const score = positionQuality(position, side) -
+      (["C", "F", "R", "X"].includes(state.pendingEffect) ? positionQuality(position, opponent) : 0) -
       (["spawn", "pass"].includes(action.type) ? state.currentBonus * AI_IMPETUS_SCORE_WEIGHT : 0) -
-      (position.some((row) => row.includes("N")) ? 0 : AI_EMPTY_BOARD_PENALTY);
+      (position.some((row) => row.includes(side)) ? 0 : AI_EMPTY_BOARD_PENALTY);
     if (score > bestScore + 1e-9) {
       bestScore = score;
       best = [action];
@@ -1123,7 +1156,7 @@ function effectPrompt() {
 }
 
 function selectLocus(r, c) {
-  if (state.over || state.setup || state.blocked || state.removing.length || state.turn !== "S") return;
+  if (state.over || state.setup || state.blocked || state.removing.length || state.turn !== "S" || isAi("S")) return;
   if (state.spellPhase.S === "launched") {
     executeAction("S", { type: "spell-select", to: { r, c } });
     return;
@@ -1261,13 +1294,14 @@ function beginTurn() {
     say("The AI has no unused words remaining. Start a new game to continue.");
     return;
   }
-  if (state.turn === "N") {
-    say("Adversarius cogitat… · The foe ponders…");
+  if (isAi(state.turn)) {
+    const side = state.turn;
+    say(state.aiVsAi ? `${logSide(side)} is thinking…` : "Adversarius cogitat… · The foe ponders…");
     const act = () => {
-      if (!state.over && !state.setup && !state.blocked && state.turn === "N") {
-        const action = chooseAiAction(legalActions("N"));
-        if (!action || !executeAction("N", action)) throw new Error("AI has no valid action.");
-        if (action.type === "spell-select" && !state.over && state.turn === "N") {
+      if (!state.over && !state.setup && !state.blocked && state.turn === side && isAi(side)) {
+        const action = chooseAiAction(legalActions(side), side);
+        if (!action || !executeAction(side, action)) throw new Error(`${logSide(side)} has no valid action.`);
+        if (action.type === "spell-select" && !state.over && state.turn === side) {
           aiTimer = setTimeout(act, 150);
         }
       }
@@ -1307,15 +1341,15 @@ function say(msg) {
 }
 
 function render() {
-  turnIndicator.textContent = state.over ? (state.winner === "S" ? "Game over · You win" : "Game over · AI wins") : state.setup ? "Choose starting words" :
+  turnIndicator.textContent = state.over ? (state.aiVsAi ? `Game over · ${logSide(state.winner)} wins` : state.winner === "S" ? "Game over · You win" : "Game over · AI wins") : state.setup ? "Choose starting words" :
     state.blocked ? "AI has no unused words" :
-    state.turn === "S" ? "Your turn" : "AI's turn";
+    state.aiVsAi ? `${logSide(state.turn)}'s turn` : state.turn === "S" ? "Your turn" : "AI's turn";
   turnIndicator.className = `turn-indicator ${state.over || state.setup || state.blocked ? "over" : state.turn === "N" ? "north" : "south"}`;
   boardEl.replaceChildren();
-  const effect = state.turn === "S" && !state.over && !state.setup && !state.blocked && !state.removing.length && !state.spawnSelection
+  const effect = !state.aiVsAi && state.turn === "S" && !state.over && !state.setup && !state.blocked && !state.removing.length && !state.spawnSelection
     ? state.pendingEffect : null;
   const selection = state.moveSelection;
-  const actions = legalActions("S");
+  const actions = state.aiVsAi ? [] : legalActions("S");
   const growthSelection = state.growthSelection;
   const growthStep = ["first", "second", "remove"][growthSelection.length];
   const growthTargets = new Set(actions.filter((action) => action.type === "grow" &&
@@ -1339,7 +1373,7 @@ function render() {
   const spellSelections = new Set(actions.filter((action) => action.type === "spell-select")
     .map((action) => `${action.to.r},${action.to.c}`));
   const clearColumns = new Set(actions.filter((action) => action.type === "clear-column").map((action) => action.column));
-  const tracingSpell = state.turn === "S" && state.spellPhase.S === "launched" && !state.removing.length;
+  const tracingSpell = !state.aiVsAi && state.turn === "S" && state.spellPhase.S === "launched" && !state.removing.length;
   const viable = new Set();
   const selectedCampus = effect === "X" && selection ?
     new Set(campusAt(selection.from.r, selection.from.c).map((point) => `${point.r},${point.c}`)) : new Set();
@@ -1403,7 +1437,7 @@ function render() {
       if (effect === "L" && selection && selection.forward && forward) locus.classList.add("forward");
       if (target) locus.classList.add("target");
       if (clearColumns.has(c)) locus.classList.add("column-target");
-      if (!state.over && !state.setup && !state.blocked && state.turn === "S" &&
+      if (!state.aiVsAi && !state.over && !state.setup && !state.blocked && state.turn === "S" &&
           (((effect || state.spawnSelection) && (((MOVE_EFFECTS.has(effect) || effect === "X" || effect === "R" || effect === "V") && side === "S") || target || provisional)) || spellTarget)) {
         locus.classList.add("interactive");
         locus.tabIndex = 0;
@@ -1435,18 +1469,21 @@ function render() {
     const draft = side === "S" && (state.setup || state.spellPhase.S === "choosing")
       ? normalizeLetterSet(newWord.value.trim())
       : "";
-    const word = draft || state.incantamenta[side];
+    const launched = state.turn === side && state.spellPhase[side] === "launched";
+    const word = draft || state.incantamenta[side] || (launched ? state.launchWord : null);
     const letters = word === null ? [] : lettersFor(word);
-    const current = state.pronouncedIndex[side];
-    const progress = current < 0 ? "not yet started" :
+    const current = launched && letters.length ? letters.length - 1 : state.pronouncedIndex[side];
+    const progress = launched ? "all letters pronounced; spell ready to launch" : current < 0 ? "not yet started" :
       `current letter ${letters[current]}, position ${current + 1} of ${letters.length}`;
     const tiles = document.getElementById(side === "N" ? "incantamentum-north" : "incantamentum-south");
+    if (word) tiles.dataset.lastWord = word;
+    const placeholders = !word ? lettersFor(tiles.dataset.lastWord || "") : [];
     const sideName = side === "N" ? "North" : "South";
     const phaseMessage = state.setup ? "Starting words are secret until both are chosen." :
       state.spellPhase[side] === "blocked" ? "No unused AI words remain." :
-      state.spellPhase[side] === "launched" ? "Spell ready to launch." :
       state.spellPhase[side] === "choosing" ? "Choose a new word." : "";
     document.getElementById(side === "N" ? "spell-message-north" : "spell-message-south").textContent = phaseMessage;
+    spellNotices[side].hidden = !launched || state.over || state.setup || state.blocked || state.removing.length > 0;
     tiles.setAttribute("aria-label", word ?
       `${sideName} incantamentum: ${word}; ${progress}` :
       `${sideName} incantamentum: ${phaseMessage}`);
@@ -1458,13 +1495,21 @@ function render() {
       tile.setAttribute("aria-label", `${letter}, ${signedImpetus(impetus)} Impetus`);
       tile.textContent = letter;
       const value = document.createElement("span");
-      value.className = "letter-value";
+      value.className = `letter-value${impetus < 0 ? " negative" : ""}`;
       value.textContent = signedImpetus(impetus);
       tile.append(value);
       addLetterTooltip(tile, letter, `spell-description-${side}-${index}`);
       return tile;
+    }), ...placeholders.map(() => {
+      const placeholder = document.createElement("span");
+      placeholder.className = "letter-placeholder";
+      placeholder.setAttribute("aria-hidden", "true");
+      return placeholder;
     }));
     const el = document.getElementById(side === "N" ? "stats-north" : "stats-south");
+    const name = el.querySelector(".stat-name");
+    name.firstChild.textContent = state.aiVsAi ? (side === "N" ? "North " : "South ") : (side === "N" ? "Hostis " : "Tu ");
+    name.querySelector("small").textContent = state.aiVsAi || side === "N" ? "AI" : "You";
     el.querySelector('[data-k="impetus"]').textContent = state.impetus[side];
     const modifier = el.querySelector(".impetus-modifier");
     const opposingDefensa = defensa(side === "N" ? "S" : "N");
@@ -1479,7 +1524,7 @@ function render() {
     el.querySelector('[data-k="salus"]').textContent = state.salus[side];
     el.classList.toggle("active", !state.over && state.turn === side);
   }
-  const choosing = !state.over && !state.blocked &&
+  const choosing = !state.aiVsAi && !state.over && !state.blocked &&
     (state.setup || (state.turn === "S" && state.spellPhase.S === "choosing"));
   chooseWord.hidden = !choosing;
   chooseWord.querySelector("label").textContent = state.setup ? "Choose your secret starting word" : "Choose a Latin word";
@@ -1495,9 +1540,9 @@ function render() {
   passBtn.disabled = state.spawnSelection || (!canSpawn && !canPass);
   const spellTurn = !state.over && !state.setup && state.turn && state.spellPhase[state.turn] === "launched";
   passBtn.hidden = Boolean(spellTurn);
-  effectControls.hidden = Boolean(spellTurn);
+  effectControls.hidden = state.aiVsAi || Boolean(spellTurn);
   redoBtn.disabled = state.spawnSelection || passBtn.disabled || !(state.moveSelection || state.growthSelection.length || state.sequenceSelection.length);
-  const humanSpell = spellTurn && state.turn === "S" && !state.removing.length;
+  const humanSpell = !state.aiVsAi && spellTurn && state.turn === "S" && !state.removing.length;
   const hasEffect = humanSpell && modifiedImpetus("S") > 0;
   spellControls.hidden = !hasEffect;
   abortSpellBtn.hidden = !humanSpell || hasEffect;
@@ -1518,6 +1563,10 @@ highlightButton.addEventListener("click", () => {
 });
 document.getElementById("btn-new").addEventListener("click", () => {
   newGame();
+  gameMenu.open = false;
+});
+document.getElementById("btn-ai-match").addEventListener("click", () => {
+  newGame(true);
   gameMenu.open = false;
 });
 document.addEventListener("click", (event) => {
@@ -1563,7 +1612,7 @@ newWord.addEventListener("input", () => {
 });
 chooseWord.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (state.over || state.blocked || (!state.setup && (state.turn !== "S" || state.spellPhase.S !== "choosing"))) return;
+  if (state.aiVsAi || state.over || state.blocked || (!state.setup && (state.turn !== "S" || state.spellPhase.S !== "choosing"))) return;
   const word = newWord.value.trim().normalize("NFC").toUpperCase();
   if (!/^\p{Script=Latin}[\p{Script=Latin}\p{M}]*$/u.test(word)) {
     newWord.setCustomValidity("Enter one word using Latin letters.");

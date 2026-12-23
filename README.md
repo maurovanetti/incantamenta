@@ -1,6 +1,6 @@
 # Incantamenta
 
-A two-player magic-duel boardgame prototype with Latin flavour. Human plays South, a heuristic AI plays North, alternating turns on a 7×7 checkerboard.
+A two-player magic-duel boardgame prototype with Latin flavour. Human plays South, a heuristic AI plays North, alternating turns on a 7×7 checkerboard. The game menu can also start an AI-vs-AI match, with an AI controlling each side; "new game" returns to human play.
 
 Layout: stats bars above (North) and below (South) the board, controls on the right, status bar at the bottom.
 
@@ -40,9 +40,8 @@ original position, including diagonals, up to eight. Occupied loci are unchanged
 T moves one end of a friendly T's horizontal three-piece bar to the empty locus
 beyond its other end; the stem points toward the player's starting row.
 The T may be part of a larger group.
-Each defined letter has a provisional Impetus modifier: V costs 10, other strong
-effects add +5, average effects add +10, weak effects add +20, and extremely
-weak effects add +30. Unsupported letters temporarily move one locus
+Each defined letter has a provisional Impetus modifier, shown beside its tile
+and listed in the rulebook. Unsupported letters temporarily move one locus
 orthogonally and add 5 Impetus.
 Instead of using a letter effect, either mage may spawn on an empty starting-row
 locus and forfeit that letter's bonus or avoid its penalty. If the starting row
@@ -67,7 +66,8 @@ On launch, the path's foremost corpusculum explodes, destroying friendly and
 enemy corpuscula in the four adjacent loci. Launching also removes the path and
 newly detached campi, resets Impetus, and deals the modified Impetus at launch
 as damage to the opponent's Salus. Otherwise the spell is aborted and only
-Impetus resets. Shields are not implemented.
+Impetus resets. The completed word remains visible while its spell is ready,
+with a notice at that mage's end of the board. Shields are not implemented.
 The game menu can hide or show highlights on corpuscula available to move;
 destination markers remain visible. A board notice appears when the letter
 effect has no legal action.
@@ -83,7 +83,7 @@ The AI scores every legal action, including the fallback, on the resulting posit
 after any detached campuses vanish. It values its corpuscula, their advancement,
 advanced pieces in less-threatened columns, and pieces in threatened columns;
 it also accounts for the Impetus bonus or penalty avoided by a fallback. Equally scored effects
-are preferred over the fallback. Its fixed 200-word vocabulary
+are preferred over the fallback. Its fixed 400-word vocabulary
 is in `latin-words.js`. For spell launches it traces a shortest valid path.
 Word comparisons ignore case and accents; the human's
 Latin spelling is not checked.
