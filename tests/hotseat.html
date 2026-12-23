@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hotseat checks</title>
+<iframe id="game" src="../index.html" title="Hotseat game"></iframe>
+<pre id="result">RUNNING</pre>
+<script>
+window.addEventListener("load", async () => {
+  const game = document.querySelector("#game").contentWindow;
+  const checks = [];
+  const check = (name, passed) => checks.push({ name, passed: Boolean(passed) });
+  const run = script => game.eval(script);
+  const submit = word => {
+    const input = game.document.querySelector("#new-word");
+    input.value = word;
+    input.dispatchEvent(new game.Event("input", { bubbles: true }));
+    game.document.querySelector("#choose-word").requestSubmit();
+  };
+  const click = (r, c) => game.document.querySelectorAll("#board .locus")[r * 7 + c].click();
+  const northTurn = word => run(`
+    newGame(false, true);
+    state.setup = false;
+    state.turn = 'N';
+    state.incantamenta = {N: ${JSON.stringify(word)}, S: 'AMOR'};
+    state.pronouncedIndex = {N: -1, S: -1};
+    state.spellPhase = {N: 'pronouncing', S: 'pronouncing'};
+    beginTurn();
+  `);
+  try {
+    game.document.querySelector("#btn-hotseat").click();
+    check("menu starts hotseat with two human players", run("state.hotseat && !state.aiVsAi && state.setup && !isAi('N') && !isAi('S') && document.querySelector('#stats-north .stat-name').textContent.trim() === 'North Player' && document.querySelector('#stats-south .stat-name').textContent.trim() === 'South Player' && document.querySelector('#choose-word label').textContent.includes('South')"));
+    submit("AMOR");
+    check("the first starting word is hidden before North chooses", run("state.setup && setupSide === 'N' && newWord.value === '' && !document.body.innerText.includes('AMOR') && !document.querySelector('#incantamentum-south .letter-tile') && !document.querySelector('#incantamentum-south').outerHTML.includes('AMOR') && document.querySelector('#choose-word label').textContent.includes('North')"));
+    submit("amor");
+    check("a tied starting word makes both players choose again", run("state.setup && setupSide === 'S' && startingHumanWord === null && state.usedWords.length === 0 && newWord.validationMessage.includes('same word')"));
+    submit("VERBUM");
+    submit("AMOR");
+    check("both words are revealed and the alphabetically first player starts", run("!state.setup && state.turn === 'N' && state.incantamenta.N === 'AMOR' && state.incantamenta.S === 'VERBUM' && state.usedWords.length === 2 && document.querySelector('#turn-indicator').textContent === \"North's turn\" && document.querySelector('#incantamentum-north .letter-tile') && document.querySelector('#incantamentum-south .letter-tile')"));
+    game.document.querySelector("#btn-hotseat").click();
+    submit("M");
+    submit("T");
+    check("South starts when its word is first alphabetically", run("state.turn === 'S' && state.pendingEffect === 'M'"));
+    game.document.querySelector("#btn-pass").click();
+    click(6, 0);
+    check("South can spawn and hand control to North", run("state.grid[6][0] === 'S' && state.turn === 'N' && state.pendingEffect === 'T'"));
+    game.document.querySelector("#btn-pass").click();
+    click(0, 0);
+    check("North can spawn and hand control back to South", run("state.grid[0][0] === 'N' && state.turn === 'S' && state.spellPhase.S === 'launched'"));
+    game.document.querySelector("#btn-abort-spell").click();
+    check("South can abort and hand the spell turn to North", run("state.turn === 'N' && state.spellPhase.N === 'launched' && state.grimoire[0].side === 'S'"));
+    game.document.querySelector("#btn-abort-spell").click();
+    check("both players can finish spells and South can choose again", run("state.turn === 'S' && state.spellPhase.S === 'choosing' && state.grimoire.length === 2 && state.grimoire[1].side === 'N' && !document.querySelector('#choose-word').hidden"));
+    submit("A");
+    check("South can choose and pronounce a later word in hotseat", run("state.incantamenta.S === 'A' && state.pronouncedIndex.S === 0 && state.pendingEffect === 'A'"));
+    northTurn("L");
+    click(0, 2);
+    check("North can select its own corpusculum and sees forward targets", run("state.moveSelection.from.r === 0 && document.querySelectorAll('#board .locus')[9].classList.contains('target') && document.querySelectorAll('#board .locus')[2].getAttribute('aria-label').includes('your corpusculum')"));
+    click(1, 2);
+    check("North's L moves forward toward increasing rows", run("state.moveSelection.forward && document.querySelectorAll('#board .locus')[10].classList.contains('target')"));
+    click(1, 3);
+    check("North completes L and hands control to South", run("state.grid[1][3] === 'N' && state.turn === 'S' && state.turnsPlayed === 1 && document.querySelector('#turn-indicator').textContent === \"South's turn\" && !isAi('S')"));
+    northTurn("A");
+    const growth = run("legalActions('N').find(action => action.type === 'grow')");
+    click(growth.first.r, growth.first.c);
+    click(growth.second.r, growth.second.c);
+    check("North's two growth selections use North's color", run("state.growthSelection.length === 2 && document.querySelectorAll('#board .provisional.N').length === 2"));
+    click(growth.remove.r, growth.remove.c);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    check("North can finish the growth effect", run("state.turn === 'S' && state.turnsPlayed === 1"));
+    northTurn("B");
+    const first = run("legalActions('N').find(action => action.type === 'prune').first");
+    click(first.r, first.c);
+    check("North's provisional growth uses North's color", run("state.sequenceSelection.length === 1 && document.querySelector('#board .provisional.N') && !document.querySelector('#board .provisional.S')"));
+    game.document.querySelector("#btn-redo").click();
+    check("North can redo an effect selection", run("state.turn === 'N' && state.sequenceSelection.length === 0 && !document.querySelector('#board .provisional')"));
+    northTurn("D");
+    const move = run("legalActions('N').find(action => action.type === 'double-move')");
+    click(move.from1.r, move.from1.c);
+    click(move.to1.r, move.to1.c);
+    check("North's provisional move uses North's color", run("state.sequenceSelection.length === 2 && document.querySelector('#board .provisional.N')"));
+    northTurn("V");
+    game.document.querySelector("#btn-pass").click();
+    click(0, 0);
+    check("North can use the spawn fallback and pass to South", run("state.grid[0][0] === 'N' && state.impetus.N === 0 && state.turn === 'S'"));
+    run("newGame(false, true); state.setup = false; state.turn = 'N'; state.incantamenta.S = 'AMOR'; state.spellPhase.N = 'launched'; state.launchWord = 'NOX'; state.impetus.N = 0; render()");
+    check("North can abort an ineffective spell", run("!document.querySelector('#btn-abort-spell').hidden"));
+    game.document.querySelector("#btn-abort-spell").click();
+    check("North's abort is recorded and advances the turn", run("state.turn === 'S' && state.spellNumber.N === 2 && state.grimoire[0].word === 'NOX' && state.grimoire[0].status === 'aborted'"));
+    run("state.turn = 'N'; state.incantamenta.N = null; state.spellPhase.N = 'waiting'; state.usedWords = ['AMOR']; beginTurn()");
+    check("North is prompted to choose a later word", run("state.spellPhase.N === 'choosing' && !document.querySelector('#choose-word').hidden && document.querySelector('#choose-word label').textContent.includes('North')"));
+    submit("AMOR");
+    check("North cannot reuse a word", run("state.spellPhase.N === 'choosing' && newWord.validationMessage.includes('already been used')"));
+    submit("IGNIS");
+    check("North's new word is pronounced immediately", run("state.incantamenta.N === 'IGNIS' && state.pronouncedIndex.N === 0 && state.pendingEffect === 'I'"));
+    run("newGame(false, true); state.setup = false; state.turn = 'N'; state.grid = Array.from({length:7}, () => Array(7).fill(null)); for (const r of [0,1,2,3]) state.grid[r][3] = 'N'; state.grid[6][0] = 'S'; state.incantamenta.S = 'AMOR'; state.spellPhase.N = 'launched'; state.launchWord = 'NOX'; state.impetus.N = 80; render()");
+    for (const r of [0,1,2,3]) click(r, 3);
+    check("North can trace a spell path", run("state.spellPath.length === 4 && !document.querySelector('#btn-launch-spell').disabled"));
+    game.document.querySelector("#btn-redo-spell").click();
+    check("North can redo a spell path", run("state.spellPath.length === 0 && document.querySelector('#btn-launch-spell').disabled"));
+    for (const r of [0,1,2,3]) click(r, 3);
+    game.document.querySelector("#btn-launch-spell").click();
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    check("North can launch and damage South", run("state.turn === 'S' && state.salus.S < 100 && state.grimoire[0].word === 'NOX' && state.grimoire[0].status === 'launched'"));
+    run("setSalus('S', 0)");
+    check("hotseat names the winning player", run("state.over && state.winner === 'N' && document.querySelector('#turn-indicator').textContent.includes('North wins') && document.querySelector('#status').textContent.includes('North wins')"));
+    game.document.querySelector("#btn-new").click();
+    check("new game returns to the original human-vs-AI mode", run("state.setup && !state.hotseat && !state.aiVsAi && isAi('N') && !isAi('S')"));
+  } catch (error) {
+    checks.push({ name: "unexpected error", passed: false, error: String(error) });
+  }
+  document.querySelector("#result").textContent = JSON.stringify(checks);
+});
+</script>

@@ -1,6 +1,6 @@
 # Incantamenta
 
-A two-player magic-duel boardgame prototype with Latin flavour. Human plays South, a heuristic AI plays North, alternating turns on a 7×7 checkerboard. The game menu can also start an AI-vs-AI match, with an AI controlling each side; "new game" returns to human play.
+A two-player magic-duel boardgame prototype with Latin flavour. Human plays South, a heuristic AI plays North, alternating turns on a 7×7 checkerboard. The game menu can start a two-human hotseat game or an AI-vs-AI match; "new game" returns to human-vs-AI play. In hotseat, South and North choose their starting words in turn, passing the device between them; both words are revealed when both have been chosen.
 
 Layout: stats bars above (North) and below (South) the board, controls on the right, status bar at the bottom.
 Each mage's spell number starts at I and advances when they launch or abort a spell;

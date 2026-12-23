@@ -7,7 +7,7 @@ const rulebook = [
     entries: [
       "A player-versus-player board game about magic spells in Latin.",
       "The board is a 7 by 7 checkerboard of loci (singular: locus), or places.",
-      "The human plays South and the AI plays North, taking turns.",
+      "By default the human plays South and the AI plays North. The game menu can start a two-human hotseat game or an AI-vs-AI match.",
     ],
   },
   {
@@ -32,7 +32,7 @@ const rulebook = [
     heading: "Choosing words",
     entries: [
       "A word may be used only once per game, by either player.",
-      "For now, each AI chooses from a fixed set of 400 Latin words, while the human can choose any Latin word. The game menu can start an AI-vs-AI match.",
+      "For now, each AI chooses from a fixed set of 400 Latin words, while each human can choose any Latin word.",
       "The prototype does not check Latin spelling. For comparison, it ignores case and accents.",
     ],
   },
