@@ -29,6 +29,7 @@
       </div>
       <div class="stats" id="stats-north" data-side="N">
         <span class="stat-name">Hostis <small>AI</small></span>
+        <span class="stat spell-number">Incantamentum <b data-k="spell-number">I</b></span>
         <span class="stat stat-impetus">Impetus <b data-k="impetus">0</b> <sup class="impetus-modifier infinite"><span>-<b data-k="impetus-modifier">∞</b></span></sup></span>
         <span class="stat">Salus <b data-k="salus">100</b></span>
       </div>
@@ -52,6 +53,7 @@
 
       <div class="stats" id="stats-south" data-side="S">
         <span class="stat-name">Tu <small>You</small></span>
+        <span class="stat spell-number">Incantamentum <b data-k="spell-number">I</b></span>
         <span class="stat stat-impetus">Impetus <b data-k="impetus">0</b> <sup class="impetus-modifier infinite"><span>-<b data-k="impetus-modifier">∞</b></span></sup></span>
         <span class="stat">Salus <b data-k="salus">100</b></span>
       </div>
@@ -73,8 +75,12 @@
     <aside class="controls">
       <div id="turn-indicator" class="turn-indicator" role="status"></div>
       <details class="game-log" open>
-        <summary>Game log</summary>
+        <summary>Game log · <span id="turn-count">0 turns played</span></summary>
         <ol id="game-log" role="log" aria-label="Game events" aria-live="polite"></ol>
+      </details>
+      <details class="grimoire" open>
+        <summary>Grimoire · <span id="spell-count">0 spells</span></summary>
+        <ol id="grimoire" aria-label="Spells played"></ol>
       </details>
       <form id="choose-word" hidden>
         <label for="new-word">Choose a Latin word</label>

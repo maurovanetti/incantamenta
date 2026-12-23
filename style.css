@@ -168,7 +168,9 @@ body {
 .stats[data-side="N"].active .stat-name { color: var(--verdigris); }
 .stats[data-side="S"].active .stat-name { color: var(--oxblood); }
 .stats b { font-variant-numeric: lining-nums; font-size: 1.65em; }
-.stat-impetus { white-space: nowrap; }
+.stats [data-k="salus"][contenteditable]:focus { outline: 1px solid var(--gilt); }
+.stats [data-k="salus"][aria-invalid="true"] { outline: 2px solid darkred; }
+.stat-impetus, .spell-number { white-space: nowrap; }
 .impetus-modifier { display: inline-grid; vertical-align: super; font-variant: normal; }
 .impetus-modifier[hidden] { display: none; }
 .stats[data-side="N"] .impetus-modifier { --divider-color: var(--verdigris); }
@@ -372,8 +374,8 @@ body {
   padding-left: 1.2rem;
   border-left: 1px solid var(--gilt);
 }
-.game-log summary { cursor: pointer; font-variant: small-caps; color: var(--oxblood); font-weight: bold; }
-.game-log ol {
+.game-log summary, .grimoire summary { cursor: pointer; font-variant: small-caps; color: var(--oxblood); font-weight: bold; }
+.game-log ol, .grimoire ol {
   max-height: 12rem;
   overflow-y: auto;
   margin: 0.3rem 0 0;
@@ -383,7 +385,9 @@ body {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.game-log li + li { margin-top: 0.35rem; }
+.game-log li + li, .grimoire li + li { margin-top: 0.35rem; }
+.grimoire .north { color: var(--verdigris); }
+.grimoire .south { color: var(--oxblood); }
 .controls button, .game-menu button, .effect-controls button, .spell-controls button, .spell-button {
   font: inherit;
   font-variant: small-caps;

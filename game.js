@@ -29,8 +29,11 @@ const state = {
   spellPhase: { N: "waiting", S: "choosing" },
   usedWords: [],
   log: [],
+  grimoire: [],
   initialWordsLogged: false,
   launchWord: null,
+  spellNumber: { N: 1, S: 1 },
+  turnsPlayed: 0,
   impetus: { N: 0, S: 0 },
   salus: { N: 100, S: 100 },
   over: false,
@@ -54,10 +57,12 @@ const abortSpellBtn = document.getElementById("btn-abort-spell");
 const spellControls = document.getElementById("spell-controls");
 const chooseWord = document.getElementById("choose-word");
 const newWord = document.getElementById("new-word");
+const salusValues = document.querySelectorAll('[data-k="salus"]');
 let aiTimer = null;
 let removalTimer = null;
 let startingAiWord = null;
 let highlightViable = true;
+let initialSalus = 100;
 
 const boardDividers = document.querySelectorAll(".board-divider");
 const boardGoals = {
@@ -130,6 +135,21 @@ function signedImpetus(value) {
   return value >= 0 ? `+${value}` : String(value);
 }
 
+function romanNumeral(number) {
+  const numerals = [
+    [1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"],
+    [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"],
+  ];
+  let result = "";
+  for (const [value, numeral] of numerals) {
+    while (number >= value) {
+      result += numeral;
+      number -= value;
+    }
+  }
+  return result;
+}
+
 function addLetterTooltip(tile, letter, id) {
   tile.tabIndex = 0;
   tile.setAttribute("aria-describedby", id);
@@ -181,6 +201,21 @@ function logEvent(message) {
   if (nearBottom) list.scrollTop = list.scrollHeight;
 }
 
+function recordSpell(side, word, damage, status = damage === null ? "aborted" : "launched") {
+  state.grimoire.push({ side, word, damage, status });
+  const list = document.getElementById("grimoire");
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 10;
+  const item = document.createElement("li");
+  const outcome = status === "launched" ? `${damage} damage` : status;
+  item.className = side === "N" ? "north" : "south";
+  item.textContent = `${word} · ${outcome}`;
+  item.setAttribute("aria-label", `${side === "N" ? "North" : "South"}: ${word}, ${outcome}`);
+  list.append(item);
+  if (nearBottom) list.scrollTop = list.scrollHeight;
+  const count = state.grimoire.length;
+  document.getElementById("spell-count").textContent = `${count} ${count === 1 ? "spell" : "spells"}`;
+}
+
 function logSide(side) {
   if (state.aiVsAi) return side === "S" ? "South AI" : "North AI";
   return side === "S" ? "Tu (South)" : "Hostis (North)";
@@ -209,6 +244,7 @@ function chooseAiWord() {
 function newGame(aiVsAi = false) {
   clearTimeout(aiTimer);
   clearTimeout(removalTimer);
+  if (Array.from(salusValues).includes(document.activeElement)) document.activeElement.blur();
   state.aiVsAi = aiVsAi;
   state.grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
   for (let c = Math.floor(SIZE / 2) - 1; c <= Math.floor(SIZE / 2) + 1; c++) {
@@ -233,14 +269,19 @@ function newGame(aiVsAi = false) {
   state.spellPhase = { N: "waiting", S: "choosing" };
   state.usedWords = [];
   state.log = [];
+  state.grimoire = [];
   state.initialWordsLogged = false;
   state.launchWord = null;
+  state.spellNumber = { N: 1, S: 1 };
+  state.turnsPlayed = 0;
   document.getElementById("game-log").replaceChildren();
+  document.getElementById("grimoire").replaceChildren();
+  document.getElementById("spell-count").textContent = "0 spells";
   startingAiWord = null;
   chooseWord.reset();
   newWord.setCustomValidity("");
   state.impetus = { N: 0, S: 0 };
-  state.salus = { N: 100, S: 100 };
+  state.salus = { N: initialSalus, S: initialSalus };
   state.over = false;
   state.winner = null;
   logEvent("New game started.");
@@ -290,6 +331,11 @@ function setSalus(side, value) {
   if (state.salus[side] === 0) {
     state.over = true;
     state.winner = side === "S" ? "N" : "S";
+    for (const player of ["N", "S"]) {
+      if (state.incantamenta[player] !== null) {
+        recordSpell(player, state.incantamenta[player], null, "incomplete");
+      }
+    }
     state.pendingEffect = null;
     state.spawnSelection = false;
     state.currentBonus = 0;
@@ -669,6 +715,8 @@ function launchSpell(side) {
   const damage = modifiedImpetus(side);
   const defender = side === "N" ? "S" : "N";
   const origin = state.spellPath[state.spellPath.length - 1];
+  state.spellNumber[side]++;
+  recordSpell(side, state.launchWord || "a spell", damage);
   logEvent(`${logSide(side)} launched ${state.launchWord || "a spell"}: Impetus ${logCalculation(side)}. Path: ${state.spellPath.map(logLocus).join(" → ")}. Explosion: ${logLocus(origin)}.`);
   state.removing = state.spellPath.slice();
   for (const [dr, dc] of DIRECTIONS) {
@@ -691,7 +739,12 @@ function launchSpell(side) {
       state.spellPhase[side] = "waiting";
       logEvent(`${logSide(side)} Impetus reset to 0.`);
       setSalus(defender, state.salus[defender] - damage);
-      if (!state.over) endTurn(side);
+      if (!state.over) {
+        endTurn(side);
+      } else {
+        state.turnsPlayed++;
+        render();
+      }
     };
     if (state.removing.length) {
       state.removalKind = "detached";
@@ -954,6 +1007,8 @@ function executeAction(side, action) {
     launchSpell(side);
   } else if (legal.type === "abort-spell") {
     logEvent(`${logSide(side)} aborted ${state.launchWord || "a spell"}: Impetus ${logCalculation(side)} is not positive; Impetus reset to 0.`);
+    recordSpell(side, state.launchWord || "a spell", null);
+    state.spellNumber[side]++;
     state.impetus[side] = 0;
     state.spellPhase[side] = "waiting";
     endTurn(side);
@@ -1324,6 +1379,7 @@ function beginTurn() {
 
 function endTurn(side) {
   if (state.over) return;
+  state.turnsPlayed++;
   state.pendingEffect = null;
   state.spawnSelection = false;
   state.currentBonus = 0;
@@ -1341,6 +1397,8 @@ function say(msg) {
 }
 
 function render() {
+  document.getElementById("turn-count").textContent =
+    `${state.turnsPlayed} ${state.turnsPlayed === 1 ? "turn" : "turns"} played`;
   turnIndicator.textContent = state.over ? (state.aiVsAi ? `Game over · ${logSide(state.winner)} wins` : state.winner === "S" ? "Game over · You win" : "Game over · AI wins") : state.setup ? "Choose starting words" :
     state.blocked ? "AI has no unused words" :
     state.aiVsAi ? `${logSide(state.turn)}'s turn` : state.turn === "S" ? "Your turn" : "AI's turn";
@@ -1507,6 +1565,7 @@ function render() {
       return placeholder;
     }));
     const el = document.getElementById(side === "N" ? "stats-north" : "stats-south");
+    el.querySelector('[data-k="spell-number"]').textContent = romanNumeral(state.spellNumber[side]);
     const name = el.querySelector(".stat-name");
     name.firstChild.textContent = state.aiVsAi ? (side === "N" ? "North " : "South ") : (side === "N" ? "Hostis " : "Tu ");
     name.querySelector("small").textContent = state.aiVsAi || side === "N" ? "AI" : "You";
@@ -1521,7 +1580,16 @@ function render() {
     modifier.tabIndex = 0;
     modifier.hidden = opposingDefensa === 0;
     modifier.classList.toggle("infinite", !Number.isFinite(opposingDefensa));
-    el.querySelector('[data-k="salus"]').textContent = state.salus[side];
+    const salus = el.querySelector('[data-k="salus"]');
+    if (!state.setup || document.activeElement !== salus) salus.textContent = state.salus[side];
+    if (state.setup) {
+      salus.setAttribute("contenteditable", "plaintext-only");
+      salus.setAttribute("role", "textbox");
+      salus.setAttribute("aria-label", "Initial Salus for both players");
+      salus.setAttribute("inputmode", "numeric");
+    } else {
+      for (const attr of ["contenteditable", "role", "aria-label", "inputmode", "aria-invalid", "title"]) salus.removeAttribute(attr);
+    }
     el.classList.toggle("active", !state.over && state.turn === side);
   }
   const choosing = !state.aiVsAi && !state.over && !state.blocked &&
@@ -1555,6 +1623,37 @@ function render() {
 
 const gameMenu = document.getElementById("game-menu");
 const highlightButton = document.getElementById("btn-highlight");
+salusValues.forEach((value) => {
+  value.addEventListener("input", () => {
+    if (!state.setup) return;
+    const text = value.textContent.trim();
+    const amount = Number(text);
+    const valid = /^\d+$/.test(text) && Number.isSafeInteger(amount) && amount > 0;
+    if (!valid) {
+      value.setAttribute("aria-invalid", "true");
+      value.title = "Enter a positive whole number.";
+      return;
+    }
+    value.removeAttribute("aria-invalid");
+    value.removeAttribute("title");
+    initialSalus = amount;
+    state.salus = { N: amount, S: amount };
+    salusValues.forEach((other) => {
+      if (other !== value) other.textContent = amount;
+    });
+  });
+  value.addEventListener("blur", () => {
+    value.textContent = state.salus[value.closest(".stats").dataset.side];
+    value.removeAttribute("aria-invalid");
+    value.removeAttribute("title");
+  });
+  value.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      value.blur();
+    }
+  });
+});
 highlightButton.addEventListener("click", () => {
   highlightViable = !highlightViable;
   highlightButton.setAttribute("aria-pressed", String(highlightViable));
