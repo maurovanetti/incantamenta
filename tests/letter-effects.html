@@ -742,6 +742,12 @@ window.addEventListener("load", async () => {
     click(3, 2);
     click(2, 2);
     check("a complete path enables launch and marks its sequence", run("state.spellPath.length === 5 && !document.querySelector('#btn-launch-spell').disabled && Array.from(document.querySelectorAll('.spell-selected'), e => e.dataset.pathIndex).sort().join(',') === '1,2,3,4,5'"));
+    for (const key of ["Enter", " "]) {
+      game.document.querySelector("#btn-redo-spell").click();
+      for (const r of [6, 5, 4, 3]) click(r, 2);
+      run(`(() => { const last = document.querySelectorAll('#board .locus')[16]; last.focus(); last.dispatchEvent(new KeyboardEvent('keydown', {key:${JSON.stringify(key)}, bubbles:true})); })()`);
+      check(`completing a spell path with ${key === " " ? "Space" : key} focuses launch`, run("state.spellPath.length === 5 && !document.querySelector('#btn-launch-spell').disabled && document.activeElement === document.querySelector('#btn-launch-spell')"));
+    }
     game.document.querySelector("#btn-redo-spell").click();
     check("redo also clears a complete spell path and disables launch", run("state.spellPath.length === 0 && state.impetus.S === 70 && state.turn === 'S' && document.querySelector('#btn-redo-spell').disabled && document.querySelector('#btn-launch-spell').disabled"));
     for (const r of [6, 5, 4, 3, 2]) click(r, 2);

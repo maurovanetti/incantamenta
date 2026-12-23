@@ -484,6 +484,15 @@ body {
 
 @media (max-width: 650px) {
   .table { grid-template-columns: minmax(0, 1fr); }
+  .letter-tooltip {
+    position: fixed;
+    top: auto;
+    right: auto;
+    bottom: 1rem;
+    left: 50%;
+    width: min(14rem, calc(100vw - 2rem));
+    transform: translateX(-50%);
+  }
   .controls {
     border-left: 0;
     border-top: 1px solid var(--gilt);

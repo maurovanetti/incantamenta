@@ -67,6 +67,12 @@ window.addEventListener("load", async () => {
     check("rulebook and its download list the assigned Impetus modifiers", human.eval("(() => { const text = document.querySelector('#rulebook-content').textContent; const download = decodeURIComponent(document.querySelector('#download-rulebook').href.split(',')[1]); return ['-10 Impetus: V.', '+5 Impetus: A, C, D, F, H, R.', '+10 Impetus: E, G, I, L, N, S.', '+20 Impetus: M, O, P, Q, T.', '+30 Impetus: B, X.'].every(entry => text.includes(entry) && download.includes(entry)); })()"));
     check("every letter has a focusable tooltip and temporary explainers are italic", human.eval("Array.from(document.querySelectorAll('.letter-reference-row')).every(row => { const tile = row.querySelector('.letter-tile'); const description = row.querySelector('.letter-description'); const tooltip = tile.querySelector('[role=tooltip]'); const style = hasDefinedEffect(tile.firstChild.textContent) ? 'normal' : 'italic'; return tile.tabIndex === 0 && tile.getAttribute('aria-describedby') === tooltip.id && tooltip.textContent === description.textContent && getComputedStyle(description).fontStyle === style && getComputedStyle(tooltip).fontStyle === style; })"));
     check("spell letters also have focusable effect tooltips", human.eval("(() => { const tile = document.querySelector('#incantamentum-south .letter-tile'); return tile.tabIndex === 0 && tile.getAttribute('aria-describedby') === tile.querySelector('[role=tooltip]').id && tile.querySelector('[role=tooltip]').textContent.includes('Grow a campus'); })()"));
+    const humanFrame = document.querySelector("#human");
+    humanFrame.style.width = "320px";
+    humanFrame.style.height = "640px";
+    check("narrow-screen reference and spell tooltips stay inside the viewport", human.eval("(() => { const saved = state.incantamenta.S; state.incantamenta.S = 'BELLUM'; render(); const tiles = document.querySelectorAll('#letter-reference .letter-tile, #incantamentum-south .letter-tile'); const fits = Array.from(tiles).every(tile => { tile.focus(); const tooltip = tile.querySelector('.letter-tooltip'); const rect = tooltip.getBoundingClientRect(); return getComputedStyle(tooltip).visibility === 'visible' && rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight; }); state.incantamenta.S = saved; render(); return fits; })()"));
+    humanFrame.style.width = "";
+    humanFrame.style.height = "";
     const startingBoard = human.eval("JSON.stringify(state.grid.map(row => row.map(cell => cell === 'S')))");
     human.document.querySelectorAll("#board .locus")[37].click();
     human.document.querySelectorAll("#board .locus")[30].click();
@@ -92,6 +98,9 @@ window.addEventListener("load", async () => {
     check("human turn follows AI", ai.eval("state.turn === 'S' && state.pronouncedIndex.S === 0 && !document.querySelector('#btn-pass').disabled"));
     check("AI excludes used words", ai.eval("state.usedWords = AI_WORDS.slice(0, -1); chooseAiWord() === AI_WORDS[AI_WORDS.length - 1]"));
     check("AI exhaustion stops explicitly", ai.eval("state.usedWords = [...AI_WORDS]; state.incantamenta.N = null; state.turn = 'N'; startTurn('N'); render(); state.blocked && document.querySelector('#turn-indicator').textContent.includes('no unused words') && document.querySelector('#btn-pass').disabled"));
+    ai.eval("newGame(); startingAiWord = 'TEMPUS'");
+    submit(ai, "ZEPHYRUS");
+    check("starting order compares the original spelling, not effect-letter aliases", ai.eval("state.turn === 'N' && wordOrder.compare('ZEPHYRUS', 'TEMPUS') > 0 && wordOrder.compare(normalizeLetterSet('ZEPHYRUS'), normalizeLetterSet('TEMPUS')) < 0"));
     check("rulebook and markdown match", human.eval("document.querySelector('#rulebook-content').textContent.includes('A word may be used only once per game') && decodeURIComponent(document.querySelector('#download-rulebook').href.split(',')[1]).includes('A word may be used only once per game')"));
     human.eval("setSalus('N', 1)");
     check("positive Salus keeps the game running", human.eval("!state.over && state.salus.N === 1"));

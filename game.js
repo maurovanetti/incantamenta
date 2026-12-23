@@ -1414,7 +1414,9 @@ function render() {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             selectLocus(r, c);
-            const next = boardEl.querySelector(".locus.target") || boardEl.querySelector(".locus.viable") || boardEl.querySelector(".locus.selected");
+            const next = boardEl.querySelector(".locus.target") || boardEl.querySelector(".locus.viable") ||
+              boardEl.querySelector(".locus.selected") ||
+              (!spellControls.hidden && !launchSpellBtn.disabled ? launchSpellBtn : null);
             if (next) next.focus();
           }
         });
@@ -1584,7 +1586,7 @@ chooseWord.addEventListener("submit", (event) => {
     state.incantamenta = { N: startingAiWord, S: word };
     state.usedWords.push(startingAiWord, word);
     state.spellPhase = { N: "pronouncing", S: "pronouncing" };
-    state.turn = wordOrder.compare(normalizeLetterSet(word), normalizeLetterSet(startingAiWord)) < 0 ? "S" : "N";
+    state.turn = wordOrder.compare(word, startingAiWord) < 0 ? "S" : "N";
     state.setup = false;
     startingAiWord = null;
     chooseWord.reset();
