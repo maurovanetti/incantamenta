@@ -3,6 +3,15 @@
 A two-player magic-duel boardgame prototype with Latin flavour. Human plays South, a heuristic AI plays North, alternating turns on a 7×7 checkerboard. The game menu can also start an AI-vs-AI match, with an AI controlling each side; "new game" returns to human play.
 
 Layout: stats bars above (North) and below (South) the board, controls on the right, status bar at the bottom.
+Each mage's spell number starts at I and advances when they launch or abort a spell;
+the game log shows the number of completed turns, including an aborted spell.
+Before choosing starting words, edit either Salus value to set the same positive
+whole-number starting Salus for both mages. It carries over to new games and AI
+autobattles, and resets to 100 when the page is refreshed.
+The Grimoire lists launched and aborted spells in order, labeled and colored
+by mage; a launched spell shows its full damage, even if the opponent has less
+Salus.
+Any outstanding spells are listed as incomplete when the game ends.
 
 Run: open `index.html` in a browser (no build step), or `python3 -m http.server`.
 
