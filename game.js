@@ -207,9 +207,10 @@ function recordSpell(side, word, damage, status = damage === null ? "aborted" : 
   const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 10;
   const item = document.createElement("li");
   const outcome = status === "launched" ? `${damage} damage` : status;
+  const mage = side === "N" ? "North" : "South";
   item.className = side === "N" ? "north" : "south";
-  item.textContent = `${word} · ${outcome}`;
-  item.setAttribute("aria-label", `${side === "N" ? "North" : "South"}: ${word}, ${outcome}`);
+  item.textContent = `${mage} · ${word} · ${outcome}`;
+  item.setAttribute("aria-label", `${mage}: ${word}, ${outcome}`);
   list.append(item);
   if (nearBottom) list.scrollTop = list.scrollHeight;
   const count = state.grimoire.length;

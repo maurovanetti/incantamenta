@@ -8,8 +8,9 @@ the game log shows the number of completed turns, including an aborted spell.
 Before choosing starting words, edit either Salus value to set the same positive
 whole-number starting Salus for both mages. It carries over to new games and AI
 autobattles, and resets to 100 when the page is refreshed.
-The Grimoire lists launched and aborted spells in order, colored by mage; a
-launched spell shows its full damage, even if the opponent has less Salus.
+The Grimoire lists launched and aborted spells in order, labeled and colored
+by mage; a launched spell shows its full damage, even if the opponent has less
+Salus.
 Any outstanding spells are listed as incomplete when the game ends.
 
 Run: open `index.html` in a browser (no build step), or `python3 -m http.server`.

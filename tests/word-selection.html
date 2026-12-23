@@ -198,7 +198,7 @@ window.addEventListener("load", async () => {
     check("South AI retains its word and board notice while preparing to launch", ai.eval("!document.querySelector('#spell-notice-south').hidden && document.querySelector('#spell-notice-north').hidden && document.querySelector('#incantamentum-south .letter-tile').firstChild.textContent === 'A' && document.querySelector('#spell-controls').hidden"));
     await waitFor(() => ai.eval("state.salus.N === 80"));
     check("South AI traces and launches its own spell without human input", ai.eval("state.log.some(event => event.includes('South AI launched A')) && state.salus.N === 80"));
-    check("AI-vs-AI spells appear in the Grimoire with their damage", ai.eval("state.grimoire.some(spell => spell.side === 'S' && spell.word === 'A' && spell.damage === 20) && Array.from(document.querySelectorAll('#grimoire li.south')).some(item => item.textContent === 'A · 20 damage')"));
+    check("AI-vs-AI spells appear in the Grimoire with their damage", ai.eval("state.grimoire.some(spell => spell.side === 'S' && spell.word === 'A' && spell.damage === 20) && Array.from(document.querySelectorAll('#grimoire li.south')).some(item => item.textContent === 'South · A · 20 damage')"));
     ai.eval("clearTimeout(aiTimer); state.turn = 'S'; state.incantamenta.S = null; state.spellPhase.S = 'waiting'; state.usedWords = ['AQUA']; startTurn('S'); render()");
     check("South AI autonomously chooses an unused next word", ai.eval("state.incantamenta.S === 'AER' && state.spellPhase.S === 'pronouncing' && state.usedWords.join(',') === 'AQUA,AER' && document.querySelector('#choose-word').hidden"));
     ai.eval("state.usedWords = [...AI_WORDS]; state.incantamenta.S = null; state.spellPhase.S = 'waiting'; beginTurn()");
